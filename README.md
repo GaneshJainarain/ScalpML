@@ -13,6 +13,7 @@
 - **Seven kinds of model all predict slightly better than guessing:** 41% to 43% right, against 39.0%.
 - **None makes money:** all 12 main models and rules lost on average after costs.
 - **We questioned our own labels:** 46% of "bounces" later closed through the level anyway, and seven other definitions didn't reveal an edge either.
+- **Giving trades more room didn't help:** without a stop, 76% of trades won and the strategy still lost money.
 - **We bought order flow too:** 16.6 million individual trades before the touches added nothing.
 - **"Stronger" levels didn't bounce more,** and 18 extra indicators added nothing reliable.
 - **Leakage is tested, not assumed:** scrambling the future leaves every past feature unchanged.
@@ -25,7 +26,7 @@
 
 ## Abstract
 
-We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** Order flow, meaning who was buying and selling aggressively before 8,449 of the touches, did not help either. The newest 20% of the data has not been used to score any model or strategy.
+We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** Order flow, meaning who was buying and selling aggressively before 8,449 of the touches, did not help either. Wider stops raised the win rate to as much as 76%, but larger losses cancelled the gain. The newest 20% of the data has not been used to score any model or strategy.
 
 **At a glance**
 
@@ -353,6 +354,45 @@ The same models were tested with and without them, on the same touches, for the 
 
 This tests order flow only up to the touch. It says nothing about the order book, or about trading after the touch.
 
+### 4.8 What if a prediction gets more room to be wrong?
+
+The author raised a second question from reading charts: *sometimes the decision looks wrong for a short while, but then price goes the way that was predicted.* The viewer screenshot in this paper is one such case. On January 28, 2025 the model expected a bounce at support, price broke through and the prediction was marked wrong. Price then turned and rose about 50 points. If this happens often, a wider stop might turn losing predictions into winning ones.
+
+![Four examples](docs/figures/more_room_examples.png)
+***Figure 17.** Four randomly drawn predictions that were wrong at first. Top: two that came right later. Bottom: two that did not. Blue line: the touch. Blue band: the level.*
+
+**Step 1: does it come right more often than chance?** We followed LightGBM's 13,130 unseen predictions for up to four hours. "Wrong first" means price moved 1 ATR against the prediction before moving 1 ATR in its favor. "Right later" means it then moved 1.5 ATR in the predicted direction. As a control, we did the same for the *exact opposite* of every prediction.
+
+| What happened | Model's prediction | The opposite |
+|---|---|---|
+| Right first | 49.5% | 49.9% |
+| Wrong first, right later | 29.4% | 28.8% |
+| Wrong first, stayed wrong | 21.0% | 21.1% |
+
+**The observation is correct: predictions that started wrong came right 58.4% of the time. But so did 57.8% of the opposite ones.** Over four hours, price usually moves far enough both ways to make almost any prediction look right at some point. The recoveries are normal back-and-forth, not a sign that the model was right early. Its surest 20% of predictions did no better (62.1% against 64.0% for the opposite).
+
+**Step 2: does a wider stop make money?** All rows use a 1.5 ATR target and a four-hour limit.
+
+| Stop | Trades | Win rate | Average win | Average loss | $ per trade after costs (95% range) |
+|---|---|---|---|---|---|
+| 1 ATR | 10,174 | 40% | +$33.14 | -$22.33 | -4.48 (-5.16 to -3.79) |
+| 2 ATR | 7,811 | 57% | +$33.03 | -$43.49 | -4.05 (-5.03 to -3.07) |
+| 3 ATR | 6,322 | 65% | +$32.87 | -$61.56 | -4.56 (-5.79 to -3.27) |
+| 5 ATR | 5,009 | 73% | +$32.36 | -$82.81 | -3.30 (-5.05 to -1.51) |
+| No stop | 4,138 | 76% | +$30.99 | -$99.69 | -4.45 (-6.94 to -1.84) |
+
+![Wider stops](docs/figures/more_room_stops.png)
+***Figure 18.** As the stop widens, the win rate rises, the average loss grows with it, and the result stays negative.*
+
+**What we learned:**
+
+- **More room means more wins and bigger losses.** The two cancel out, leaving about zero before costs and a loss after them.
+- **A high win rate is not an edge.** With no stop, three out of four trades won, and the strategy still lost money. The average loss was about three times the average win.
+- **This can fool a trader.** Holding losers until they come back feels like skill and can produce a good few weeks, until the large losses arrive.
+- **Nothing else rescued it.** A 3 ATR target and the surest 20% of predictions also lost money with every stop.
+
+Holding overnight and adding to losing trades were not tested.
+
 ## 5. Discussion
 
 **Why is a better-than-guessing model not profitable?** It is most confident when price has already moved toward a target. It is often right, but little of the move is left to earn. Among its most confident bounce calls in regular hours, a version with history and 24 candles was right 66% of the time, and still lost money overall.
@@ -368,7 +408,7 @@ This tests order flow only up to the touch. It says nothing about the order book
 - **One market, three years.** Results may differ elsewhere or in other conditions.
 - **Fixed rules, not a trader's judgment.** Choosing trades, managing exits and reading news are not tested. The indicator's daily-bias filter, news pauses, pullback entries and trade grades are not included.
 - **Levels were not compared with the live TradingView chart,** so small differences are possible.
-- **Many versions were tried on the same period,** around 60. Any future winner needs the sealed data to confirm it.
+- **Many versions were tried on the same period,** around 80. Any future winner needs the sealed data to confirm it.
 - **The sealed data is not perfectly untouched.** Overall outcome counts and a few label-check plots included it. No model or strategy has been trained, chosen or scored on it.
 - **Touches overlap.** About a third begin before the previous one is settled, so there is less independent evidence than the count suggests.
 
@@ -379,7 +419,7 @@ This tests order flow only up to the touch. It says nothing about the order book
 
 ## 8. Conclusion
 
-At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome or order flow. On this evidence, these rules should not be traded with real money.
+At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome, order flow or wider stops. On this evidence, these rules should not be traded with real money.
 
 ---
 
@@ -418,6 +458,7 @@ Run from this folder. Raw output of every experiment is in `docs/results/`.
     python -m scripts.test_open_space     # section 4.5
     python -m scripts.compare_labels      # section 4.6
     python -m scripts.test_order_flow     # section 4.7, after download_trades
+    python -m scripts.test_more_room      # section 4.8
     python -m scripts.make_figures        # all figures
 
     python -m scripts.build_viewer        # data/viewer.html: browse touches, or practise against the model

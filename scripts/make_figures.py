@@ -312,6 +312,25 @@ def order_flow():
     save(fig, "order_flow")
 
 
+def more_room():
+    t = pd.read_csv("docs/results/more_room.csv")
+    t = t[(t.calls == "all") & (t.target == 1.5)].reset_index(drop=True)
+    names = [f"{x} ATR" if x != "none" else "No stop" for x in t.stop]
+    fig, (a, b, d) = plt.subplots(1, 3, figsize=(14, 3.9))
+    a.bar(range(5), t.win * 100, .6, color=ZONE); a.set_title("Win rate rises..."); a.set_yticks([]); a.set_ylim(0, 90)
+    for x, v in enumerate(t.win * 100):
+        a.text(x, v + 1.5, f"{v:.0f}%", ha="center")
+    b.bar(range(5), t.avg_win, .6, color=ZONE); b.bar(range(5), t.avg_loss, .6, color="#f47230"); b.axhline(0, color=INK, lw=1)
+    b.set_title("...but so does the average loss"); b.set_yticks([]); b.set_ylim(-122, 55)
+    for x, (w, l) in enumerate(zip(t.avg_win, t.avg_loss)):
+        b.text(x, w + 3, f"+${w:.0f}", ha="center"); b.text(x, l - 4, f"-${-l:.0f}", ha="center", va="top")
+    d.vlines(range(5), t.net_lo, t.net_hi, color=ZONE, lw=2.5); d.plot(range(5), t.net, "o", color=ZONE, ms=8); d.axhline(0, color=INK, lw=1)
+    d.set_title("$ per trade after costs stays negative"); d.set_ylim(-9, 2); d.grid(axis="y", color="#e7e7e7", lw=.7); d.set_axisbelow(True)
+    for ax in (a, b, d):
+        ax.set_xticks(range(5), names); ax.set_xlabel("Stop distance"); ax.set_xlim(-.6, 4.6)
+    save(fig, "more_room_stops")
+
+
 def running(rows):
     """Running total for each strategy, with and without costs."""
     fig, axes = plt.subplots(1, 5, figsize=(15, 3.6))
@@ -369,6 +388,7 @@ def main():
     did_not_hold(dev, remove_roll_jumps(raw))
     label_check()
     order_flow()
+    more_room()
 
     folds = list(md.walk_forward(dev))
     splits(dev, folds, sealed_from, end)
