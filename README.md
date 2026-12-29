@@ -17,9 +17,9 @@
 
 ![Practice mode: guess the outcome, then see what happened](docs/figures/practice_demo.gif)
 
-*Think you can beat the model? Practice mode hides the future, lets you guess, and keeps score. [Build it from your own data](#appendix-a-reproduce-it).*
+*Think you can beat the model? Practice mode hides the future and lets you guess. It then shows what happened, what the model predicted and what you said, and keeps score. [More about the viewer](#see-it-for-yourself).*
 
-**Contents:** [Data](#2-data) · [Method](#3-method) · [Results](#4-results) · [Discussion](#5-discussion) · [Limitations](#6-limitations) · [Reproduce it](#appendix-a-reproduce-it)
+**Contents:** [Data](#2-data) · [Method](#3-method) · [Results](#4-results) · [Discussion](#5-discussion) · [Limitations](#6-limitations) · [Viewer](#see-it-for-yourself) · [Reproduce it](#appendix-a-reproduce-it)
 
 ## Abstract
 
@@ -232,6 +232,17 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles and more indicators did not change that. On this evidence, these rules should not be traded with real money.
 
 ---
+
+## See it for yourself
+
+![Explore mode: what happened and what the model predicted](docs/figures/explore.png)
+
+The viewer is one page that works offline. Above every chart it says plainly **what happened**, **what the model predicted**, how sure it was, and whether it was right.
+
+- **Explore:** filter the 19,694 research touches by outcome, level, market type, hours, strength, date, or whether the model was right. S/R zones are drawn as they stood at the touch: red for resistance, green for support, darker when stronger.
+- **Practice:** everything after the touch is hidden until you guess. Your score is kept next to the model's and next to always saying "bounce".
+
+Every prediction shown was made on touches the model had not seen. Touches used only for training say "No prediction", and the sealed 20% is left out. The page contains licensed price data, so it is not in this repo. Build it with your own data using `python -m scripts.build_viewer`.
 
 ## Appendix A: Reproduce it
 

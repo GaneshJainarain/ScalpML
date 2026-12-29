@@ -66,7 +66,7 @@ def main():
         "zones": zones_at_touch(bars, t, k),
     }
     ticks = lambda s: (s * 4).round().astype(int).tolist()  # whole numbers keep the file small
-    data = {"cols": list(cols), "touches": cols, "move": c.MOVE_ATR,
+    data = {"cols": list(cols), "touches": cols, "move": c.MOVE_ATR, "minutes": c.MAX_MINUTES,
             "bars": {"t": epoch_minutes(bars.index.to_series()), "o": ticks(bars.open), "h": ticks(bars.high), "l": ticks(bars.low),
                      "c": ticks(bars.close), "v": bars.volume.astype(int).tolist(), "w": ticks(bars.vwap)}}
     page = Path(__file__).with_name("viewer.html").read_text().replace("__DATA__", json.dumps(data, separators=(",", ":"), allow_nan=False))
