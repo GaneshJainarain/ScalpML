@@ -62,9 +62,47 @@ One-minute MES bars from Databento (`GLBX.MDP3`, most-traded contract). Checks i
 
 Roll jumps are not real moves. Each is subtracted from *later* prices only, so past values never change because of a future roll. Levels are cleared at each roll.
 
-### 2.2 Touches
+### 2.2 How the dataset was built
 
-A touch is the first minute price enters a level's zone from outside. A level gets no new row until its last touch is settled. Touches in the last hour of a session, across a roll, or where price had already run past a target are left out.
+```mermaid
+flowchart LR
+    A["1-minute bars<br/>1,060,767"] --> B["Remove<br/>roll jumps"]
+    B --> C["5-minute bars<br/>212,208"]
+    C --> D["S/R levels<br/>8,705 created"]
+    D --> E["Touches<br/>24,619 on 6,698 levels"]
+    E --> F["Features<br/>what was known"]
+    E --> G["Label<br/>what happened next"]
+    F --> H["One row<br/>per touch"]
+    G --> H
+```
+
+The code replays three years one 5-minute candle at a time, as if it were live:
+
+1. **Find a swing.** A high or low that stands out from the 10 candles on each side. It cannot be used until those 10 later candles have closed.
+2. **Draw the zone** around it and keep updating its strength as price returns.
+3. **Wait for a touch:** the first minute price enters the zone from outside.
+4. **Freeze what is known.** Features are calculated from data up to that minute and nothing later.
+5. **Look ahead for the answer.** Only the labelling code sees the next 60 minutes.
+
+![How one row is made](docs/figures/dataset_anatomy.png)
+***Figure 1.** One real touch, step by step. Circle: the swing. Blue band: the level, drawn only from when it could be known. Grey: the 60 minutes used to decide the answer.*
+
+This is part of the row that touch became:
+
+| Column | Value | Meaning |
+|---|---|---|
+| `time_ny` | 2026-01-13 13:02 | When price touched the level |
+| `side`, `level` | support, 6986.50 | The level formed at the 11:25 swing |
+| `strength` | 32 | Out of 100 |
+| `atr` | 6.75 | Typical 5-minute range, in points |
+| `move_in_15m` | 1.41 | Price fell 1.41 ATR toward the level in 15 minutes |
+| `volume_5m` | 1.27 | 1.27 times normal volume |
+| `vwap_dist` | -2.26 | Price was 2.26 ATR below VWAP |
+| `bias_1h_in` | -2 | The 1-hour bias was bullish, pushing away from support |
+| `adr_used` | 1.05 | 105% of an average day's range already used |
+| **`y_label`** | **bounce** | It reached the target, 6998.31, after 34 minutes |
+
+**What is left out:** touches in the last hour of a session, touches whose outcome would cross a contract roll, and touches where price had already run past a target within the touch minute. A level gets no new row until its last touch is settled.
 
 ## 3. Method
 
@@ -88,7 +126,7 @@ ATR and the zone are frozen at the touch. Whichever happens first within 60 minu
 | **Nothing** | None of these |
 
 ![One example of each outcome](docs/figures/1_outcomes.png)
-***Figure 1.** One randomly drawn touch per label. Blue band: the level. Blue line: the touch. Dotted line: when the outcome was decided. Grey: the 60-minute window.*
+***Figure 2.** One randomly drawn touch per label. Blue band: the level. Blue line: the touch. Dotted line: when the outcome was decided. Grey: the 60-minute window.*
 
 ### 3.3 Features
 
@@ -124,6 +162,9 @@ Optional groups, tested separately:
 - **Sealed data:** the newest 20% (from May 20, 2026) is kept for one final test.
 - **Uncertainty:** 95% ranges resample whole days, because touches on the same day are related.
 
+![Walk-forward splits](docs/figures/dataset_splits.png)
+***Figure 3.** Grey: training. Blue: testing on touches the model has not seen. Hatched: sealed.*
+
 ### 3.5 Costs
 
 One MES contract, $0.90 in fees per side, and 1 or 2 ticks ($1.25 each) of slippage per side. A round trip costs **$4.30** at 1 tick and **$6.80** at 2 ticks. If a stop and target fall in the same minute, the stop is assumed to hit first. Only one position is open at a time.
@@ -144,11 +185,22 @@ Three separate checks supported the setup. Turning prices upside down swapped th
 ### 4.1 What happens at a level
 
 ![Outcome shares and bounce rate by strength](docs/figures/2_outcome_shares.png)
-***Figure 2.** Left: outcomes in the research data. Right: bounce rate by level strength.*
+***Figure 4.** Left: outcomes in the research data. Right: bounce rate by level strength.*
 
 - Bounces are the most common outcome at 39.0%, followed by fakeouts (28.4%), breaks (26.2%) and nothing (6.4%).
 - **Stronger levels did not bounce more.** Levels scoring 60+ bounced 37.1% of the time (95% range 34.3% to 40.0%), against 39.6% for those under 20.
 - Support bounced more often than resistance (41.0% against 37.0%).
+
+![Outcomes by hour](docs/figures/dataset_by_hour.png)
+***Figure 5.** Outcomes by New York hour. Dashed: the average. Grey: 09:00 to 16:00.*
+
+- **Time of day matters most for whether anything happens.** In the 18:00 hour, 24.6% of touches go nowhere. In the 09:00 hour, almost none do (0.1%).
+
+![Outcomes by market type, and time to outcome](docs/figures/dataset_market_speed.png)
+***Figure 6.** Left: outcomes by the indicator's market type. Right: how long outcomes take, leaving out "nothing".*
+
+- **Market type changes little.** The bounce rate stays between 37.6% and 41.5% in all five types.
+- **Outcomes come quickly.** Half of all bounces, breaks and fakeouts are decided within 14 minutes.
 
 ### 4.2 Prediction
 
@@ -160,12 +212,12 @@ Three separate checks supported the setup. Turning prices upside down swapped th
 | LightGBM | 42.2% | +3.1% (+2.2% to +4.1%) | **1.1838** |
 
 ![Calibration of LightGBM](docs/figures/3_calibration.png)
-***Figure 3.** LightGBM's probabilities against what happened. Points on the dashed line are perfectly honest.*
+***Figure 7.** LightGBM's probabilities against what happened. Points on the dashed line are perfectly honest.*
 
 The models beat guessing, and their probabilities can be trusted: the average miss is about 1 percentage point. But most of the accuracy gain comes from one simple fact, **how far price already is from each target**. When choosing only between bounce and break, the full models were no better than price position alone (AUC 0.644 and 0.638 against 0.654, where 0.5 is a coin flip). Their extra skill is mainly in spotting quiet periods when nothing will happen (0.762 and 0.793 against 0.565).
 
 ![Most used features](docs/figures/5_importance.png)
-***Figure 4.** The 12 features LightGBM uses most. Level strength ranks 16th of 36 inputs.*
+***Figure 8.** The 12 features LightGBM uses most. Level strength ranks 16th of 36 inputs.*
 
 ### 4.3 More information
 
@@ -184,12 +236,15 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 | + key prices | 42.1% | +0.0007 (-0.0011 to +0.0025) | -3.63 |
 | + all 18 indicators | 42.2% | -0.0007 (-0.0030 to +0.0017) | -3.32 |
 
+![Effect of more inputs](docs/figures/results_inputs.png)
+***Figure 9.** The same results with their 95% ranges.*
+
 **None gives a reliable improvement.** Logistic regression showed the same pattern.
 
 ### 4.4 Profit
 
 ![Profit per trade by strategy](docs/figures/4_profit.png)
-***Figure 5.** Dollars per trade for the five main strategies.*
+***Figure 10.** Dollars per trade for the five main strategies.*
 
 | Strategy | Trades | Win rate | Before costs | After costs, 1 tick (95% range) | 2 ticks |
 |---|---|---|---|---|---|
@@ -198,6 +253,9 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 | LightGBM picks | 2,267 | 39% | +$0.78 | **-$3.52** (-5.63 to -1.47) | -$6.02 |
 | Wait for a rejection candle | 1,747 | 48% | -$1.24 | **-$5.54** (-7.10 to -3.94) | -$8.04 |
 | Bounce, then ride to the next zone | 1,270 | 32% | -$0.72 | **-$5.02** (-7.57 to -2.42) | -$7.52 |
+
+![Running profit by strategy](docs/figures/results_running.png)
+***Figure 11.** Running total for each strategy. Grey: before costs. Blue: after costs. The scales differ between panels.*
 
 - **Before costs, the results are close to zero.** Costs then turn them into steady losses.
 - **Rejection candles were no better than chance.** The same trades on random days made -$0.23 before costs, against -$1.24.

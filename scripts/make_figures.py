@@ -1,14 +1,18 @@
 """Draw the README figures from the data, into docs/figures/.  Run: python -m scripts.make_figures
 Uses only the older 80% of touches. Needs data/guesses.csv from scripts.compare_candles."""
+import re
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from scalpml import backtest as bt, model as md, rejection as rj
+from scalpml import backtest as bt, config as c, model as md, rejection as rj
 from scalpml.bars import load_1m, remove_roll_jumps, resample, session_date
-from scripts.plot_touches import INK, MUTED, ZONE, draw
+from scalpml.indicators import add_indicators
+from scalpml.levels import LevelTracker
+from scripts.plot_touches import INK, MUTED, ZONE, draw, draw_candles, position
 from scripts.test_open_space import open_space_trades
 
 GREY = "#c9c8c2"
@@ -113,16 +117,162 @@ def importance(train):
     save(fig, "5_importance")
 
 
+def anatomy(dev, m1):
+    """How one row is made: swing, 10-bar wait, touch, then the answer."""
+    ok = dev[(dev.is_rth == 1) & (dev.touch_no == 1) & (dev.pivots == 1) & (dev.flips == 0) & dev.level_age_bars.between(16, 30)
+             & (dev.strength >= 30) & (dev.y_label == "bounce") & (dev.minute_ny > 720) & (dev.minute_ny < 900)]
+    t = next(ok[(ok.y_time_utc - ok.time_utc) > pd.Timedelta(minutes=20)].sample(1, random_state=2).itertuples())
+    k, five = t.time_utc.floor("5min"), pd.Timedelta(minutes=5)
+    if t.time_utc == k:  # the touch minute was the last one of the previous candle
+        k -= five
+    swing = k - five * (t.level_age_bars + 1)
+    bars = resample(m1[swing - 14 * five:k + 14 * five], "5min")
+    bars[["open", "high", "low", "close"]] += m1.offset.asof(k)
+    fig, ax = plt.subplots(figsize=(13, 6))
+    draw_candles(ax, bars, 6)
+    side = 1 if t.side == "support" else -1
+    x0, known, touch, done = position(bars, swing) + .5, position(bars, swing) + 11, position(bars, t.time_utc), position(bars, t.y_time_utc)
+    near = t.zone_top if side == 1 else t.zone_bot
+    goal = near + side * c.MOVE_ATR * t.atr
+    lo, hi = min(bars.low.min(), goal), max(bars.high.max(), goal)
+    room = hi - lo
+    ax.set_ylim(lo - room * .08, hi + room * .30)
+    ax.set_xlim(0, len(bars))
+    ax.fill_between([known, len(bars)], t.zone_bot, t.zone_top, color=ZONE, alpha=.25, lw=0)
+    ax.axvspan(touch, min(touch + c.MAX_MINUTES / 5, len(bars)), color=MUTED, alpha=.12, lw=0)
+    ax.plot([touch, len(bars)], [goal, goal], color=MUTED, lw=1, ls="--")
+    ax.plot(x0, t.level, "o", mfc="none", mec=ZONE, ms=16, mew=2.5)
+    for x, style in [(known, "--"), (touch, "-"), (done, ":")]:
+        ax.axvline(x, color=ZONE, lw=1.6, ls=style, ymax=.80)
+    top = hi + room * .27
+    for x, text, ha in [(x0, "1. Swing\nPrice turns here", "center"), (known, "2. Level is known\n10 candles later", "center"),
+                        (touch, "3. Touch\nFeatures use only\nwhat is left of here", "right"), (done, "4. Answer\n" + t.y_label.capitalize(), "left")]:
+        ax.text(x + {"right": -.3, "left": .3}.get(ha, 0), top, text, ha=ha, va="top", fontsize=10.5, color=INK, linespacing=1.35)
+    ax.text(len(bars) - .1, goal, "bounce target ", ha="right", va="bottom", color=MUTED, fontsize=9)
+    save(fig, "dataset_anatomy")
+    print(f"  anatomy: {t.time_utc.tz_convert('America/New_York')} {t.side} {t.level:.2f} swing {swing.tz_convert('America/New_York'):%H:%M} strength {t.strength:.0f} "
+          f"atr {t.atr:.2f} move_in_15m {t.move_in_15m:.2f} volume_5m {t.volume_5m:.2f} vwap_dist {t.vwap_dist:.2f} mkt {t.mkt} bias_in {t.bias_1h_in} adr {t.adr_used:.2f} "
+          f"goal {goal:.2f} -> {t.y_label} after {(t.y_time_utc - t.time_utc).seconds // 60} min")
+
+
+def splits(dev, folds, sealed_from, end):
+    """Which data trains, which tests, and what stays sealed."""
+    fig, ax = plt.subplots(figsize=(12, 3.8))
+    rows = len(folds) + 1
+    for n, (train, test) in enumerate(folds):
+        y = rows - n
+        for part, color in [(train, GREY), (test, ZONE)]:
+            a, b = part.time_utc.iloc[0], part.time_utc.iloc[-1]
+            ax.barh(y, b - a, .62, left=a, color=color)
+        ax.text(train.time_utc.iloc[0] + pd.Timedelta(days=6), y, f"train on {len(train):,}", va="center", fontsize=9)
+        ax.text(test.time_utc.iloc[0] + (test.time_utc.iloc[-1] - test.time_utc.iloc[0]) / 2, y, f"test {len(test):,}", va="center", ha="center", fontsize=9, color="white")
+    ax.barh(1, end - sealed_from, .62, left=sealed_from, color="white", edgecolor=INK, hatch="///", lw=1)
+    ax.text(sealed_from - pd.Timedelta(days=6), 1, "sealed for one final test: 4,924", va="center", ha="right", fontsize=9)
+    ax.set_yticks(range(1, rows + 1), ["Final"] + [f"Round {n}" for n in range(len(folds), 0, -1)])
+    ax.set_title("Always train on the past and test on what came next")
+    save(fig, "dataset_splits")
+
+
+def by_hour(dev):
+    ny = dev.time_utc.dt.tz_convert("America/New_York")
+    order = [(18 + n) % 24 for n in range(22)]  # sessions start at 18:00; touches after 16:00 are left out
+    share = pd.crosstab(ny.dt.hour, dev.y_label, normalize="index").reindex(order) * 100
+    fig, axes = plt.subplots(1, 4, figsize=(13, 3.5), sharey=True)
+    for ax, name in zip(axes, md.LABELS):
+        ax.axvspan(15, 21.5, color=MUTED, alpha=.12, lw=0)
+        ax.axhline((dev.y_label == name).mean() * 100, color=MUTED, lw=1, ls="--")
+        ax.plot(range(22), share[name], "-o", color=ZONE, lw=2, ms=4)
+        ax.set_title(name.capitalize())
+        ax.set_xticks([0, 6, 12, 18], ["18:00", "00:00", "06:00", "12:00"])
+        ax.grid(axis="y", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    axes[0].set_ylabel("Share of touches, %"); axes[0].set_ylim(0, 55)
+    save(fig, "dataset_by_hour")
+    print("  nothing by hour:", share.nothing.round(1).to_dict())
+
+
+def market_and_speed(dev):
+    names = {1: "Trend up", -1: "Trend down", 2: "Range", 3: "Dead chop", 0: "Unclear"}
+    table = pd.crosstab(dev.mkt.map(names), dev.y_label, normalize="index").loc[list(names.values()), md.LABELS] * 100
+    count = dev.mkt.map(names).value_counts()
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13, 4), width_ratios=[1.15, 1])
+    a.imshow(table, cmap=matplotlib.colors.LinearSegmentedColormap.from_list("blue", ["#ffffff", "#84b9f3", "#257de0"]), vmin=0, vmax=60, aspect="auto")
+    for i, j in np.ndindex(table.shape):
+        a.text(j, i, f"{table.iloc[i, j]:.0f}%", ha="center", va="center")
+    a.set_xticks(range(4), [x.capitalize() for x in md.LABELS]); a.set_yticks(range(5), [f"{x} (n={count[x]:,})" for x in table.index])
+    a.tick_params(length=0); a.spines[:].set_visible(False); a.set_title("Outcome by market type at the touch")
+    minutes = (dev.y_time_utc - dev.time_utc).dt.total_seconds() / 60
+    decided = minutes[dev.y_label != "nothing"]
+    b.hist(decided, bins=range(0, 65, 5), color=ZONE, rwidth=.92)
+    b.axvline(decided.median(), color=INK, lw=1.2, ls=":")
+    b.text(decided.median() + 1, b.get_ylim()[1] * .95, f"half are decided within {decided.median():.0f} minutes", va="top")
+    b.set_xlabel("Minutes from touch to bounce, break or fakeout"); b.set_ylabel("Touches"); b.set_title("How fast it is decided")
+    save(fig, "dataset_market_speed")
+    print("  market table:", table.round(1).to_dict("index"))
+
+
+def inputs():
+    """Did more information help? Read from the saved experiment output."""
+    rows = []
+    for file in ("compare_candles", "compare_indicators"):
+        for line in open(f"docs/results/{file}.txt"):
+            m = re.match(r"lightgbm\s+(\S.*?)\s{2,}[\d.]+%\s+([+-][\d.]+) \(([+-][\d.]+) to ([+-][\d.]+)\)", line)
+            if m and m[1] not in ("features only", "24 candles alone"):
+                rows.append((m[1], *map(float, m.groups()[1:])))
+    fig, ax = plt.subplots(figsize=(10, 4.6))
+    for y, (name, mid, lo, hi) in enumerate(reversed(rows)):
+        ax.plot([lo, hi], [y, y], color=ZONE, lw=2.5)
+        ax.plot(mid, y, "o", color=ZONE, ms=8)
+    ax.axvline(0, color=INK, lw=1)
+    ax.set_yticks(range(len(rows)), [x[0] for x in reversed(rows)])
+    ax.grid(axis="x", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    ax.set_xlabel("Improvement over the main features (drop in log loss). Left of zero = worse")
+    ax.set_title("More information did not help: no range is clearly above zero")
+    save(fig, "results_inputs")
+    assert len(rows) == 9
+
+
+def running(rows):
+    """Running total for each strategy, with and without costs."""
+    fig, axes = plt.subplots(1, 5, figsize=(15, 3.6))
+    for ax, (name, s) in zip(axes, rows):
+        s = s.sort_values("time_utc")
+        for value, color in [(s.gross, MUTED), (s.gross - bt.cost(1), ZONE)]:
+            ax.plot(s.time_utc, value.cumsum() / 1000, color=color, lw=1.8)
+        ax.axhline(0, color=INK, lw=.8)
+        ax.set_title(name.replace(" at the touch", "\nat the touch").replace("Wait for a ", "Wait for a\n").replace(", then ride", ",\nthen ride"), fontsize=10)
+        ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=(1, 7))); ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
+        ax.grid(axis="y", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    axes[0].set_ylabel("Running total, $ thousands")
+    fig.suptitle("Grey: before costs. Blue: after fees and 1 tick of slippage per side. Scales differ.", fontsize=10, color=INK, x=.01, ha="left")
+    save(fig, "results_running")
+
+
+def dataset_counts(m1):
+    bars = add_indicators(m1)
+    tracker, roll = LevelTracker(bars), bars.is_roll.to_numpy()
+    for k in range(len(bars)):
+        if roll[k]:
+            tracker.reset(k)
+        tracker.update(k)
+    print(f"  dataset: {len(m1):,} one-minute bars -> {len(bars):,} five-minute bars -> {tracker.made:,} levels created")
+
+
 def main():
     raw = load_1m()
     dev, sealed = md.split_holdout(md.load_touches())
     sealed_from = sealed.time_utc.iloc[0]
     del sealed
-    raw = raw[raw.index < sealed_from]
+    dataset_counts(remove_roll_jumps(raw))
+    end, raw = raw.index[-1], raw[raw.index < sealed_from]
     outcomes(dev, remove_roll_jumps(raw))
+    anatomy(dev, remove_roll_jumps(raw))
     shares(dev)
+    by_hour(dev)
+    market_and_speed(dev)
+    inputs()
 
     folds = list(md.walk_forward(dev))
+    splits(dev, folds, sealed_from, end)
     test = pd.concat([t for _, t in folds])
     saved = pd.read_csv("data/guesses.csv", parse_dates=["time_utc"])
     assert (saved.time_utc.to_numpy() == test.time_utc.to_numpy()).all()
@@ -141,10 +291,12 @@ def main():
     waited = rj.one_at_a_time(pd.concat([t for _, t in md.walk_forward(signals)]))
     space = rj.one_at_a_time(open_space_trades(signals, raw, sealed_from))
     dollars = lambda s: s.assign(gross=s.y_points * bt.c.POINT_VALUE)
-    profit([("Trade every bounce at the touch", bt.choose_trades(traded.loc[test.index], every, "fade")),
+    rows = [("Trade every bounce at the touch", bt.choose_trades(traded.loc[test.index], every, "fade")),
             ("Trade every break at the touch", bt.choose_trades(traded.loc[test.index], every, "follow")),
             ("LightGBM picks at the touch", pd.concat(picks)), ("Wait for a rejection candle", dollars(waited)),
-            ("Bounce, then ride to the next zone", dollars(space))])
+            ("Bounce, then ride to the next zone", dollars(space))]
+    profit(rows)
+    running(rows)
     importance(dev.loc[folds[-1][0].index])
 
 
