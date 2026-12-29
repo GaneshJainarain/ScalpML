@@ -1,6 +1,24 @@
 # Bounce, Break or Fakeout? Predicting What Price Does at Support and Resistance in MES Futures
 
-*Working paper, December 28, 2026. Research only: nothing in this project places orders.*
+[![tests](https://github.com/GaneshJainarain/ScalpML/actions/workflows/tests.yml/badge.svg)](https://github.com/GaneshJainarain/ScalpML/actions/workflows/tests.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Samples](https://img.shields.io/badge/samples-24%2C619-blue)
+![Result](https://img.shields.io/badge/result-no%20edge%20found%20so%20far-lightgrey)
+
+*Working paper, December 28, 2026. Research only: nothing here places orders, and nothing here is financial advice.*
+
+**Traders swear by support and resistance. We tested 24,619 touches to see if a model could trade them.**
+
+- **It predicts slightly better than guessing:** 42.5% against 39.0%.
+- **It still loses money:** the best of five main strategies made -$3.52 per trade after costs.
+- **"Stronger" levels didn't bounce more,** and 18 extra indicators added nothing reliable.
+- **Leakage is tested, not assumed:** scrambling the future leaves every past feature unchanged.
+
+![Practice mode: guess the outcome, then see what happened](docs/figures/practice_demo.gif)
+
+*Think you can beat the model? Practice mode hides the future, lets you guess, and keeps score. [Build it from your own data](#appendix-a-reproduce-it).*
+
+**Contents:** [Data](#2-data) · [Method](#3-method) · [Results](#4-results) · [Discussion](#5-discussion) · [Limitations](#6-limitations) · [Reproduce it](#appendix-a-reproduce-it)
 
 ## Abstract
 
@@ -215,6 +233,8 @@ At the moment of a touch, the outcome is slightly predictable, but not in a way 
 ---
 
 ## Appendix A: Reproduce it
+
+Price data is not included, because it is licensed. You need your own [Databento](https://databento.com) key, and the download script shows the cost before buying anything. The tests run without any data.
 
 Run from this folder. Raw output of every experiment is in `docs/results/`.
 
