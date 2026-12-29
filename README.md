@@ -7,7 +7,7 @@
 
 *Working paper, December 28, 2026. Research only: nothing here places orders, and nothing here is financial advice.*
 
-**Traders swear by support and resistance. We tested 24,619 touches to see if a model could trade them.**
+**Traders swear by support and resistance. We recorded 24,619 touches and tested models on 13,130 they had never seen.**
 
 - **It predicts slightly better than guessing:** 42.5% against 39.0%.
 - **It still loses money:** the best of five main strategies made -$3.52 per trade after costs.
