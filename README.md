@@ -1,6 +1,7 @@
 # Bounce, Break or Fakeout? Predicting What Price Does at Support and Resistance in MES Futures
 
 [![tests](https://github.com/GaneshJainarain/ScalpML/actions/workflows/tests.yml/badge.svg)](https://github.com/GaneshJainarain/ScalpML/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![Samples](https://img.shields.io/badge/samples-24%2C619-blue)
 ![Result](https://img.shields.io/badge/result-no%20edge%20found%20so%20far-lightgrey)
@@ -288,3 +289,7 @@ After changing `scalpml/config.py`, run `build_touches` again first.
 - **`y_` columns are the future.** Never use them as features.
 - Most distances are in ATRs. For columns ending in `_in` or starting with `move_in`, positive means pushing into the level.
 - The file includes the sealed period. Do not study results from May 20, 2026 onward.
+
+## License
+
+The code and paper are under the [MIT license](LICENSE): use them freely, and keep the copyright notice. The TradingView indicator in `reference/` is not included and stays all rights reserved.
