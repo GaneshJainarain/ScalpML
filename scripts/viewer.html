@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MES level touches</title>
+<style>
+:root { color-scheme: light dark; --page:#f9f9f9; --surface:#fff; --ink:#191919; --muted:#666; --grid:#e7e7e7; --axis:#c2c2c2; --blue:#257de0; --orange:#f47230; --up:#00b894; --down:#ec4647; --future:rgba(0,0,0,.05); }
+@media (prefers-color-scheme: dark) { :root { --page:#0b0b0b; --surface:#191919; --ink:#efefef; --muted:#9c9c9c; --grid:#303030; --axis:#474747; --blue:#338ced; --orange:#e76624; --up:#00a888; --down:#eb6263; --future:rgba(255,255,255,.06); } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui, sans-serif; font-variant-numeric:tabular-nums; }
+header { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:12px 16px; }
+h1 { font-size:18px; margin:0; }
+h2 { font-size:13px; margin:0 0 8px; color:var(--muted); font-weight:600; }
+button, select, input { font:inherit; color:inherit; background:var(--surface); border:1px solid var(--axis); border-radius:6px; padding:5px 10px; }
+button { cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--blue); }
+button:disabled { opacity:.45; cursor:default; }
+:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+[aria-pressed=true] { background:#1b64be; border-color:#1b64be; color:#fff; }
+.filters { display:flex; flex-wrap:wrap; gap:10px; padding:0 16px 12px; align-items:end; }
+.filters label { display:grid; gap:3px; font-size:12px; color:var(--muted); }
+.filters input, .filters select { color:var(--ink); font-size:14px; }
+.filters input[type=number] { width:80px; }
+main { display:grid; grid-template-columns:290px minmax(0,1fr); gap:12px; padding:0 16px 24px; align-items:start; }
+section { background:var(--surface); border:1px solid var(--grid); border-radius:10px; padding:12px; }
+#right { display:grid; gap:12px; min-width:0; }
+#list { height:600px; overflow:auto; margin:0 -6px; }
+#list button { display:flex; justify-content:space-between; gap:8px; width:100%; border:0; background:none; text-align:left; padding:6px; border-radius:6px; }
+#list button:hover { background:var(--future); }
+#list button[aria-current=true] { background:var(--future); box-shadow:inset 3px 0 var(--blue); }
+small, .muted { color:var(--muted); font-size:12px; }
+#title { font-size:16px; font-weight:600; }
+.bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+#chart { width:100%; height:440px; display:block; margin-top:8px; }
+#read { min-height:18px; }
+.row { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+.prob { display:grid; grid-template-columns:56px minmax(60px,1fr) 118px; gap:8px; align-items:center; margin:5px 0; }
+.track { height:12px; position:relative; border-left:1px solid var(--axis); }
+.fill { height:100%; border-radius:0 4px 4px 0; background:var(--axis); }
+.fill.on { background:var(--blue); }
+.tick { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--ink); }
+dl { display:grid; grid-template-columns:auto 1fr; gap:3px 14px; margin:0; }
+dt { color:var(--muted); } dd { margin:0; text-align:right; }
+.scroll { max-height:220px; overflow:auto; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; }
+td, th { padding:4px 6px; border-bottom:1px solid var(--grid); } tr.now td { font-weight:700; }
+td button { padding:1px 8px; }
+#guess { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+[hidden] { display:none !important; }
+@media (max-width:860px) { main { grid-template-columns:minmax(0,1fr); } #list { height:220px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>MES level touches</h1>
+  <div role="group" aria-label="Mode"><button id="explore" aria-pressed="true">Explore</button> <button id="practice" aria-pressed="false">Practice</button></div>
+  <span class="muted" id="about"></span>
+</header>
+<div class="filters">
+  <label data-answer>What happened<select id="f-label"><option value="">Anything</option><option>bounce</option><option>break</option><option>fakeout</option><option>nothing</option></select></label>
+  <label>Level<select id="f-side"><option value="">Support + resistance</option><option value="1">Support</option><option value="-1">Resistance</option></select></label>
+  <label>Market<select id="f-mkt"><option value="">Any market</option><option value="1">Trend up</option><option value="-1">Trend down</option><option value="2">Range</option><option value="3">Dead chop</option><option value="0">Unclear</option></select></label>
+  <label>Hours (New York)<select id="f-rth"><option value="1">09:30-16:00</option><option value="">All hours</option></select></label>
+  <label>Min strength<input id="f-str" type="number" min="0" max="100" step="5" value="0"></label>
+  <label>From<input id="f-from" type="date"></label>
+  <label>To<input id="f-to" type="date"></label>
+</div>
+<main>
+  <section><div class="bar"><h2 id="count"></h2><button id="random">Random</button></div><div id="list"></div><small id="more"></small></section>
+  <div id="right">
+    <section>
+      <div class="bar"><div><div id="title"></div><small id="sub"></small></div>
+        <div role="group" aria-label="Chart length"><button data-back="36">3h</button> <button data-back="72">6h</button> <button data-back="144">12h</button></div></div>
+      <svg id="chart" role="img" aria-label="Five-minute candles around the touch"></svg>
+      <small id="read"></small>
+      <div id="guess" hidden><span>What happens next?</span><button data-g="0">1 Bounce</button><button data-g="1">2 Break</button><button data-g="2">3 Fakeout</button><button data-g="3">4 Nothing</button><button id="next" hidden>Next touch (Enter)</button><span id="verdict" role="status"></span></div>
+    </section>
+    <section id="scorebox" hidden><div class="bar"><h2>Your score</h2><button id="reset">Reset</button></div><div id="score"></div></section>
+    <div class="row">
+      <section data-reveal><h2>Model's guess at the touch</h2><div id="model"></div></section>
+      <section><h2>Known at the touch</h2><dl id="facts"></dl></section>
+      <section data-answer><h2>All touches matching your filters</h2><div id="mix"></div><small>Line = average of all touches. Small groups swing by luck, so check the count.</small></section>
+    </div>
+    <section><h2>Every touch of this level</h2><div class="scroll"><table><thead><tr><th>#</th><th>Time (New York)</th><th>Side</th><th>Strength</th><th>What happened</th><th></th></tr></thead><tbody id="history"></tbody></table></div></section>
+  </div>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent), $ = id => document.getElementById(id);
+const LABELS = ['bounce','break','fakeout','nothing'], MKT = {1:'Trend up','-1':'Trend down',2:'Range',3:'Dead chop',0:'Unclear'};
+// touches arrive as columns; turn them into objects
+const T = D.touches[D.cols[0]].map((_, i) => Object.fromEntries([['id', i], ...D.cols.map(c => [c, D.touches[c][i]])]));
+const byLevel = new Map(); T.forEach(t => byLevel.has(t.level) ? byLevel.get(t.level).push(t) : byLevel.set(t.level, [t]));
+const NY = o => new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', hourCycle:'h23', ...o});
+const F = {full:NY({weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}), short:NY({month:'short',day:'numeric',year:'2-digit',hour:'2-digit',minute:'2-digit'}), hm:NY({hour:'2-digit',minute:'2-digit'})};
+const day = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York'}), at = (f, m) => f.format(m * 60000), price = x => x.toFixed(2);
+const share = rows => LABELS.map((_, n) => rows.filter(t => t.label === n).length / (rows.length || 1));
+const ALL = share(T);
+T.forEach(t => t.day = day.format(t.time * 60000));
+let shown = [], now = null, practice = false, hidden = false, back = 36, score = load();
+
+function load() { try { return JSON.parse(localStorage.touchScore) || {n:0,you:0,model:0,base:0}; } catch { return {n:0,you:0,model:0,base:0}; } }
+function save() { try { localStorage.touchScore = JSON.stringify(score); } catch {} }
+
+function filter() {
+  const v = id => $(id).value, min = +v('f-str') || 0;
+  shown = T.filter(t => (practice || !v('f-label') || LABELS[t.label] === v('f-label')) && (!v('f-side') || t.side == v('f-side')) && (v('f-mkt') === '' || t.mkt == v('f-mkt'))
+    && (!v('f-rth') || t.rth) && t.strength >= min && (!v('f-from') || t.day >= v('f-from')) && (!v('f-to') || t.day <= v('f-to')) && (!practice || t.p));
+  $('count').textContent = shown.length.toLocaleString() + ' touches';
+  $('random').disabled = !shown.length;
+  $('list').hidden = practice;
+  $('list').replaceChildren(...(practice ? [] : shown.slice(-300).reverse()).map(t => {
+    const b = document.createElement('button'), l = document.createElement('span'), r = document.createElement('span');
+    l.innerHTML = `${price(t.mid + t.off)} <b style="color:var(${t.side === 1 ? '--up' : '--down'})">${t.side === 1 ? 'S' : 'R'} ${t.strength}</b><br><small>${at(F.short, t.time)}</small>`; r.textContent = LABELS[t.label];
+    b.append(l, r); b.dataset.id = t.id; b.onclick = () => show(t); return b;
+  }));
+  $('more').textContent = practice ? 'Touches are drawn at random from your filters. Answers stay hidden until you guess.' : shown.length > 300 ? 'Showing the newest 300. Use the dates to go further back.' : '';
+  const mix = share(shown);
+  $('mix').innerHTML = shown.length ? LABELS.map((n, i) => bar(n, mix[i], false, `${(mix[i]*100).toFixed(1)}% (avg ${(ALL[i]*100).toFixed(0)}%)`, ALL[i])).join('') : 'No touches match. Loosen a filter.';
+  mark();
+}
+const bar = (name, v, on, text, tick) => `<div class="prob"><span>${name}</span><div class="track"><div class="fill ${on ? 'on' : ''}" style="width:${v*100}%"></div>${tick === undefined ? '' : `<div class="tick" style="left:${tick*100}%"></div>`}</div><span>${text}</span></div>`;
+function mark() { document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-current', now && +b.dataset.id === now.id)); }
+
+function show(t) {
+  now = t; hidden = practice;
+  $('title').textContent = `${t.side === 1 ? 'Support' : 'Resistance'} ${price(t.mid + t.off)}`;
+  $('verdict').textContent = ''; $('next').hidden = true; $('guess').hidden = !practice;
+  document.querySelectorAll('[data-g]').forEach(b => b.disabled = false);
+  render(); mark();
+}
+function render() {
+  const t = now; if (!t) return;
+  $('sub').textContent = `${at(F.full, t.time)} New York, touch #${t.no} of this level` + (hidden ? '' : `. ${LABELS[t.label].toUpperCase()}, decided ${at(F.hm, t.end)}`);
+  document.querySelectorAll('[data-reveal]').forEach(e => e.hidden = hidden);
+  document.querySelectorAll('[data-answer]').forEach(e => e.hidden = practice);
+  $('model').innerHTML = t.p ? LABELS.map((n, i) => bar(n, t.p[i] / 100, i === t.label, t.p[i] + '%' + (i === t.label ? '  happened' : ''))).join('') : '<span class="muted">No guess: this touch was only used for training.</span>';
+  const facts = {'Strength':t.strength, 'Market':MKT[t.mkt], '1h bias':(t.bias > 0 ? '+' : '') + t.bias, 'Price':price(t.now[3] + t.off), 'VWAP':price(t.vwap + t.off), 'ATR (5m)':t.atr.toFixed(2) + ' pts', 'ADR used':t.adr + '%', 'Volume, last 5 min':t.vol.toFixed(1) + 'x normal'};
+  $('facts').innerHTML = Object.entries(facts).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('history').replaceChildren(...byLevel.get(t.level).filter(x => !hidden || x.time <= t.time).map(x => {
+    const r = document.createElement('tr'); if (x === t) r.className = 'now';
+    r.innerHTML = `<td>${x.no}</td><td>${at(F.short, x.time)}</td><td>${x.side === 1 ? 'support' : 'resistance'}</td><td>${x.strength}</td><td>${x === t && hidden ? '?' : LABELS[x.label]}</td><td></td>`;
+    if (x !== t && !practice) { const b = document.createElement('button'); b.textContent = 'View'; b.onclick = () => show(x); r.lastChild.append(b); }
+    return r;
+  }));
+  document.querySelectorAll('[data-back]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.back === back));
+  draw();
+}
+
+function draw() {
+  const t = now, svg = $('chart'), W = svg.clientWidth || 800, H = 440, L = 8, R = 72, B = 24, top = 10, B5 = D.bars;
+  const from = Math.max(0, t.k - back), to = hidden ? t.k : Math.min(B5.t.length - 1, t.k + 24), slots = back + 25;
+  const bars = []; for (let i = from; i <= to; i++) bars.push({t:B5.t[i], o:B5.o[i]/4, h:B5.h[i]/4, l:B5.l[i]/4, c:B5.c[i]/4, v:B5.v[i], w:B5.w[i]/4});
+  if (hidden) { const b = bars[bars.length - 1]; [b.o, b.h, b.l, b.c, b.v] = t.now; b.w = t.vwap; }  // only the part before the touch
+  const near = t.side === 1 ? t.mid + t.half : t.mid - t.half, far = t.side === 1 ? t.mid - t.half : t.mid + t.half;
+  const goal = {bounce:near + t.side * D.move * t.atr, 'break':far - t.side * D.move * t.atr};
+  const hi = Math.max(...bars.map(b => b.h), ...Object.values(goal)), lo = Math.min(...bars.map(b => b.l), ...Object.values(goal)), pad = (hi - lo) * .04 || 1;
+  const step = (W - L - R) / slots, x = i => L + i * step, y = p => top + (hi + pad - p) / (hi - lo + 2 * pad) * (H - top - B);
+  const pos = m => { let i = 0; while (i < bars.length - 1 && bars[i + 1].t <= m) i++; return i + Math.min((m - bars[i].t) / 5, 1); };
+  const touch = pos(t.time), out = [];
+  const vw = bars.findLast(b => b.w <= hi + pad && b.w >= lo - pad), clear = p => !vw || Math.abs(y(p) - y(vw.w)) > 14;  // no axis number under the VWAP label
+  const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), nice = [1, 2, 5, 10].map(n => n * mag).find(n => n >= raw);
+  for (let p = Math.ceil((lo + t.off) / nice) * nice; p <= hi + t.off; p += nice) out.push(`<line x1="${L}" x2="${W-R}" y1="${y(p-t.off)}" y2="${y(p-t.off)}" stroke="var(--grid)"/>${clear(p-t.off) ? `<text x="${W-R+6}" y="${y(p-t.off)+4}" fill="var(--muted)">${p.toFixed(nice < 1 ? 2 : 0)}</text>` : ''}`);
+  out.push(`<rect x="${x(touch)}" y="${top}" width="${x(slots)-x(touch)}" height="${H-B-top}" fill="var(--future)"/>`);
+  if (hidden) out.push(`<text x="${(x(touch)+x(slots))/2}" y="${H/2}" text-anchor="middle" font-size="26" fill="var(--muted)">?</text>`);
+  // Level boxes: red = resistance, green = support, darker = stronger. The touched level has a thick outline.
+  const tags = [];
+  for (const [mid, strength, bounces, first, touched] of [...t.zones].sort((a, b) => a[4] - b[4] || a[1] - b[1])) {
+    if (mid - t.half > hi + pad || mid + t.half < lo - pad) continue;
+    const res = touched ? t.side === -1 : mid > t.now[3], col = `var(${res ? '--down' : '--up'})`, x0 = x(Math.max(first - from, 0));
+    const y0 = Math.max(y(mid + t.half), top), y1 = Math.min(y(mid - t.half), H - B);
+    out.push(`<rect class="zone" x="${x0}" y="${y0}" width="${x(slots)-x0}" height="${Math.max(y1-y0,2)}" fill="${col}" fill-opacity="${.08+strength*.004}" stroke="${col}" stroke-width="${touched ? 2.5 : 1}" stroke-opacity="${touched ? 1 : .6}"/>`);
+    tags.push({y:(y0 + y1) / 2 + 4, touched, text:`${res ? 'R' : 'S'} ${strength} | ${bounces} bounce${bounces === 1 ? '' : 's'}`});
+  }
+  // Keep the strength labels from landing on each other
+  tags.sort((a, b) => a.y - b.y).forEach((g, i) => { if (i) g.y = Math.max(g.y, tags[i-1].y + 15); });
+  for (let i = tags.length - 1, floor = H - B - 3; i >= 0; i--) { tags[i].y = Math.min(tags[i].y, floor); floor = tags[i].y - 15; }
+  for (const [n, p] of Object.entries(goal)) out.push(`<line x1="${L}" x2="${x(slots)}" y1="${y(p)}" y2="${y(p)}" stroke="var(--muted)" stroke-dasharray="5 4"/>`);
+  let line = '', last = -99;
+  bars.forEach((b, i) => {
+    const c = x(i + .5), w = Math.max(step * .7, 1), up = b.c >= b.o, color = `var(${up ? '--up' : '--down'})`;
+    out.push(`<line x1="${c}" x2="${c}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${color}"/><rect x="${c-w/2}" y="${y(Math.max(b.o,b.c))}" width="${w}" height="${Math.max(y(Math.min(b.o,b.c))-y(Math.max(b.o,b.c)),1)}" fill="${up ? 'var(--surface)' : color}" stroke="${color}"/>`);
+    const inside = b.w <= hi + pad && b.w >= lo - pad, joined = line && i && bars[i-1].w <= hi + pad && bars[i-1].w >= lo - pad && b.t - bars[i-1].t < 30;
+    if (inside) line += `${joined ? 'L' : 'M'}${c} ${y(b.w)}`;
+    if (b.t % 60 === 0 && c - last > 52 && c < W - R - 20) { out.push(`<text x="${c}" y="${H-6}" text-anchor="middle" fill="var(--muted)">${at(F.hm, b.t)}</text>`); last = c; }
+  });
+  if (line) out.push(`<path d="${line}" fill="none" stroke="var(--orange)" stroke-width="2"/><text x="${W-R+6}" y="${y(vw.w)+4}" fill="var(--ink)">VWAP</text>`);
+  out.push(`<line x1="${x(touch)}" x2="${x(touch)}" y1="${top}" y2="${H-B}" stroke="var(--blue)" stroke-width="2"/>`);
+  if (!hidden) out.push(`<line x1="${x(pos(t.end))}" x2="${x(pos(t.end))}" y1="${top}" y2="${H-B}" stroke="var(--ink)" stroke-dasharray="2 3" stroke-width="1.5"/>`);
+  out.push(`<line id="hair" y1="${top}" y2="${H-B}" stroke="var(--muted)" visibility="hidden"/>`);
+  for (const [n, p] of Object.entries(goal)) out.push(`<text x="${L+4}" y="${y(p)-5}" fill="var(--ink)" stroke="var(--surface)" stroke-width="4" paint-order="stroke">${n} target</text>`);
+  for (const g of tags) out.push(`<text class="tag" x="${x(slots)-6}" y="${g.y}" text-anchor="end" font-weight="${g.touched ? 700 : 400}" fill="var(--ink)" stroke="var(--surface)" stroke-width="4" paint-order="stroke">${g.text}</text>`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<g font-size="12">${out.join('')}</g>`;
+  const legend = 'Boxes: red R = resistance, green S = support, number = strength (0-100), darker = stronger, thick outline = the level touched. Blue line: touch. ' + (hidden ? 'Everything after the touch is hidden.' : 'Dotted line: outcome decided. Shaded: after the touch.');
+  $('read').textContent = legend;
+  svg.onpointermove = e => {
+    const i = Math.floor((e.clientX - svg.getBoundingClientRect().left - L) / step), b = bars[i], hair = $('hair');
+    if (!b) { svg.onpointerleave(); return; }
+    hair.setAttribute('x1', x(i + .5)); hair.setAttribute('x2', x(i + .5)); hair.setAttribute('visibility', 'visible');
+    const f = p => price(p + t.off);
+    $('read').textContent = `${at(F.short, b.t)}   Open ${f(b.o)}   High ${f(b.h)}   Low ${f(b.l)}   Close ${f(b.c)}   Volume ${b.v.toLocaleString()}   VWAP ${f(b.w)}`;
+  };
+  svg.onpointerleave = () => { $('hair').setAttribute('visibility', 'hidden'); $('read').textContent = legend; };
+}
+
+function random() { if (shown.length) show(shown[Math.floor(Math.random() * shown.length)]); }
+function answer(g) {
+  if (!practice || !hidden || !now) return;
+  const t = now, m = t.p.indexOf(Math.max(...t.p));
+  score.n++; score.you += g === t.label; score.model += m === t.label; score.base += t.label === 0; save();
+  hidden = false; render(); drawScore();
+  document.querySelectorAll('[data-g]').forEach(b => b.disabled = true);
+  $('verdict').textContent = `${g === t.label ? 'Correct' : 'Not this time'}: ${LABELS[t.label]}. You said ${LABELS[g]}, the model said ${LABELS[m]}.`;
+  $('next').hidden = false; $('next').focus();
+}
+function drawScore() {
+  const s = score, r = (n, v, on) => bar(n, s.n ? v / s.n : 0, on, `${s.n ? Math.round(v / s.n * 100) : 0}%  (${v} of ${s.n})`);
+  $('score').innerHTML = r('You', s.you, true) + r('Model', s.model) + r('Bounce*', s.base) + `<small>*Always saying "bounce". ${s.n < 100 ? 'Under about 100 guesses, the gaps are mostly luck.' : ''}</small>`;
+}
+function mode(p) {
+  practice = p; $('practice').setAttribute('aria-pressed', p); $('explore').setAttribute('aria-pressed', !p); $('scorebox').hidden = !p; $('random').hidden = p;
+  now = null; filter(); drawScore(); p ? random() : shown.length && show(shown[shown.length - 1]);
+}
+$('explore').onclick = () => mode(false); $('practice').onclick = () => mode(true); $('random').onclick = random; $('next').onclick = random;
+$('reset').onclick = () => { score = {n:0,you:0,model:0,base:0}; save(); drawScore(); };
+document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => answer(+b.dataset.g));
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { back = +b.dataset.back; render(); });
+document.querySelectorAll('.filters input, .filters select').forEach(e => e.onchange = () => { filter(); if (practice && hidden) random(); });
+document.addEventListener('keydown', e => { if (!e.target.closest('input, select') && !e.metaKey && !e.ctrlKey && '1234'.includes(e.key)) answer(e.key - 1); });
+new ResizeObserver(() => now && draw()).observe($('chart').parentElement);
+$('about').textContent = `${T.length.toLocaleString()} touches, ${T[0].day} to ${T[T.length-1].day}. The newest 20% is left out so it stays a fair final test.`;
+['f-from','f-to'].forEach(i => { $(i).min = T[0].day; $(i).max = T[T.length-1].day; });
+mode(false);
+</script>
+</body>
+</html>

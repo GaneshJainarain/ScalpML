@@ -1,0 +1,270 @@
+# Bounce, Break or Fakeout? Predicting What Price Does at Support and Resistance in MES Futures
+
+*Working paper, December 28, 2026. Research only: nothing in this project places orders.*
+
+## Abstract
+
+We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, logistic regression and LightGBM were right 42.5% and 42.2% of the time, against 39.0% for always guessing "bounce". Their probabilities were accurate, but every main strategy lost money after costs, by $3.52 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. **We find no tradable edge so far.** A test of order flow is under way, and the newest 20% of the data has not been used to score any model or strategy.
+
+**At a glance**
+
+| | |
+|---|---|
+| Market | MES, 5-minute chart, levels from 10-bar swings |
+| Data | 1,060,767 one-minute bars, Dec 26, 2023 to Dec 24, 2026 |
+| Samples | 24,619 touches: 19,694 for research, 4,924 sealed, 1 dropped between them |
+| Inputs | 32 main features, plus 8 history and 18 extra indicator features, and up to 48 candles |
+| Best accuracy | 42.5%, against 39.0% for guessing |
+| Best main strategy | -$3.52 per trade after costs (95% range -$5.63 to -$1.47) |
+
+## 1. Introduction
+
+Many traders buy support and sell resistance. The idea is easy to believe on a finished chart, because levels are drawn where price has already turned. The useful question is harder: *at the moment of the touch, before the outcome is known, can we tell what happens next, and does it pay after costs?*
+
+We tested three things:
+
+1. **Prediction:** can a model beat always guessing the most common outcome?
+2. **Information:** do level strength, history, more candles or more indicators help?
+3. **Profit:** does any rule make money after fees and slippage?
+
+## 2. Data
+
+### 2.1 Price bars
+
+One-minute MES bars from Databento (`GLBX.MDP3`, most-traded contract). Checks in `scripts/check_data.py` found:
+
+| Check | Result |
+|---|---|
+| Duplicates, missing values, impossible prices, off-tick prices | 0 |
+| Time zone | UTC. Volume jumps at 09:30 New York in winter and summer |
+| Median session | 1,380 minutes, a full day |
+| Long gaps inside a session | 1 (about 11 hours, ending Nov 28, 2025 at 08:30) |
+| Contract rolls | 12, with price jumps of 50 to 74 points |
+
+Roll jumps are not real moves. Each is subtracted from *later* prices only, so past values never change because of a future roll. Levels are cleared at each roll.
+
+### 2.2 Touches
+
+A touch is the first minute price enters a level's zone from outside. A level gets no new row until its last touch is settled. Touches in the last hour of a session, across a roll, or where price had already run past a target are left out.
+
+## 3. Method
+
+### 3.1 Levels
+
+Levels follow the TradingView indicator in `reference/`:
+
+- **Swing:** a high or low with 10 bars on each side. It is used only after those 10 later bars have closed.
+- **Zone:** the swing price ± 0.25 ATR. Swings within 0.5 ATR are merged, and at most 12 zones are kept.
+- **Strength (0-100):** bounces, volume at those bounces, rejections and nearby reference prices, fading with age.
+
+### 3.2 Labels
+
+ATR and the zone are frozen at the touch. Whichever happens first within 60 minutes decides the label:
+
+| Label | Rule |
+|---|---|
+| **Bounce** | Moves 1.5 ATR away from the zone before a 5-minute close through it |
+| **Break** | Closes through, then continues 1.5 ATR |
+| **Fakeout** | Closes through, then a 5-minute bar closes back inside |
+| **Nothing** | None of these |
+
+![One example of each outcome](docs/figures/1_outcomes.png)
+***Figure 1.** One randomly drawn touch per label. Blue band: the level. Blue line: the touch. Dotted line: when the outcome was decided. Grey: the 60-minute window.*
+
+### 3.3 Features
+
+The main model sees 32 features and whether the level is support or resistance.
+
+| Group | Count | Features |
+|---|---|---|
+| Level | 8 | Strength, bounces, rejections, tests, recent tests, times broken, age, time since last touch |
+| Price position | 1 | Depth in the zone |
+| Approach | 6 | Move into the level and efficiency over 5, 15 and 60 minutes |
+| Volume | 2 | Last 5 minutes, touch minute |
+| Wicks | 2 | Touch minute, last 3 candles |
+| Market type | 4 | Type, trend into the level, warning, range against normal |
+| VWAP and bias | 2 | Distance from VWAP, 1-hour bias |
+| Time and volatility | 4 | Minute of day, regular hours or not, average daily range used, ATR |
+| Range | 3 | Width, position in it, time in it |
+
+Optional groups, tested separately:
+
+| Group | Count | Features |
+|---|---|---|
+| Level history | 8 | How earlier touches of the same level ended, and how long ago |
+| Trend and momentum | 7 | Distance to 5-minute and 1-hour EMA 20 and 50, RSI, MACD, ADX |
+| Volume detail | 4 | Volume for the time of day, estimated pressure, volume profile (2) |
+| Key prices | 7 | VWAP at the level, VWAP bands and slope, prior-day high and low, today's high and low |
+| Candles | up to 48 | Open, high, low, close and volume of each 5-minute candle before the touch |
+
+### 3.4 Models and testing
+
+- **Models:** logistic regression, then LightGBM. Settings were fixed in advance and not tuned.
+- **Walk-forward:** six rounds. Each trains on the past and tests on the next block, from Oct 22, 2024 to May 20, 2026.
+- **Purging:** training touches whose outcome overlaps the test period are dropped.
+- **Sealed data:** the newest 20% (from May 20, 2026) is kept for one final test.
+- **Uncertainty:** 95% ranges resample whole days, because touches on the same day are related.
+
+### 3.5 Costs
+
+One MES contract, $0.90 in fees per side, and 1 or 2 ticks ($1.25 each) of slippage per side. A round trip costs **$4.30** at 1 tick and **$6.80** at 2 ticks. If a stop and target fall in the same minute, the stop is assumed to hit first. Only one position is open at a time.
+
+### 3.6 Safeguards
+
+59 automated tests pass. The main ones:
+
+- Replacing all data after a touch with nonsense leaves every earlier feature unchanged.
+- The same check *does* change the labels, so it would catch a real leak.
+- Swing levels never appear before their 10th later bar.
+- Labels and trade fills match hand-made examples for both support and resistance.
+
+Three separate checks supported the setup. Turning prices upside down swapped the support and resistance results exactly (a one-off check). Given the true answers in advance, the backtest made $25.83 per trade, so it can find an edge when one exists. Trades moved to random days gave a baseline for luck.
+
+## 4. Results
+
+### 4.1 What happens at a level
+
+![Outcome shares and bounce rate by strength](docs/figures/2_outcome_shares.png)
+***Figure 2.** Left: outcomes in the research data. Right: bounce rate by level strength.*
+
+- Bounces are the most common outcome at 39.0%, followed by fakeouts (28.4%), breaks (26.2%) and nothing (6.4%).
+- **Stronger levels did not bounce more.** Levels scoring 60+ bounced 37.1% of the time (95% range 34.3% to 40.0%), against 39.6% for those under 20.
+- Support bounced more often than resistance (41.0% against 37.0%).
+
+### 4.2 Prediction
+
+| Method | Accuracy | Gain over guessing (95% range) | Log loss (lower is better) |
+|---|---|---|---|
+| Always guess "bounce" | 39.0% | | 1.2579 |
+| Price position only | 41.6% | +2.6% (+1.9% to +3.2%) | 1.2223 |
+| Logistic regression | **42.5%** | +3.4% (+2.5% to +4.3%) | 1.1866 |
+| LightGBM | 42.2% | +3.1% (+2.2% to +4.1%) | **1.1838** |
+
+![Calibration of LightGBM](docs/figures/3_calibration.png)
+***Figure 3.** LightGBM's probabilities against what happened. Points on the dashed line are perfectly honest.*
+
+The models beat guessing, and their probabilities can be trusted: the average miss is about 1 percentage point. But most of the accuracy gain comes from one simple fact, **how far price already is from each target**. When choosing only between bounce and break, the full models were no better than price position alone (AUC 0.644 and 0.638 against 0.654, where 0.5 is a coin flip). Their extra skill is mainly in spotting quiet periods when nothing will happen (0.762 and 0.793 against 0.565).
+
+![Most used features](docs/figures/5_importance.png)
+***Figure 4.** The 12 features LightGBM uses most. Level strength ranks 16th of 36 inputs.*
+
+### 4.3 More information
+
+LightGBM on the same 13,130 touches. Improvement is the drop in log loss compared with the main features, so above zero is better.
+
+| Inputs | Accuracy | Improvement (95% range) | $ per trade after costs |
+|---|---|---|---|
+| Main features | 42.2% | | -3.52 |
+| + level history | 42.3% | +0.0002 (-0.0011 to +0.0016) | -4.37 |
+| + history + 6 candles | 42.0% | -0.0005 (-0.0028 to +0.0018) | -4.67 |
+| + history + 12 candles | 42.0% | -0.0030 (-0.0057 to -0.0003) | -5.25 |
+| + history + 24 candles | 41.8% | -0.0022 (-0.0051 to +0.0007) | -3.43 |
+| + history + 48 candles | 42.2% | -0.0027 (-0.0058 to +0.0004) | -4.26 |
+| + EMAs, RSI, MACD, ADX | 41.9% | +0.0009 (-0.0009 to +0.0028) | -3.66 |
+| + volume detail | 42.1% | -0.0005 (-0.0021 to +0.0012) | -3.50 |
+| + key prices | 42.1% | +0.0007 (-0.0011 to +0.0025) | -3.63 |
+| + all 18 indicators | 42.2% | -0.0007 (-0.0030 to +0.0017) | -3.32 |
+
+**None gives a reliable improvement.** Logistic regression showed the same pattern.
+
+### 4.4 Profit
+
+![Profit per trade by strategy](docs/figures/4_profit.png)
+***Figure 5.** Dollars per trade for the five main strategies.*
+
+| Strategy | Trades | Win rate | Before costs | After costs, 1 tick (95% range) | 2 ticks |
+|---|---|---|---|---|---|
+| Trade every bounce at the touch | 10,115 | 40% | -$0.01 | **-$4.31** (-5.02 to -3.62) | -$6.81 |
+| Trade every break at the touch | 8,923 | 43% | +$0.45 | **-$3.85** (-4.78 to -2.91) | -$6.35 |
+| LightGBM picks | 2,267 | 39% | +$0.78 | **-$3.52** (-5.63 to -1.47) | -$6.02 |
+| Wait for a rejection candle | 1,747 | 48% | -$1.24 | **-$5.54** (-7.10 to -3.94) | -$8.04 |
+| Bounce, then ride to the next zone | 1,270 | 32% | -$0.72 | **-$5.02** (-7.57 to -2.42) | -$7.52 |
+
+- **Before costs, the results are close to zero.** Costs then turn them into steady losses.
+- **Rejection candles were no better than chance.** The same trades on random days made -$0.23 before costs, against -$1.24.
+- **Riding from zone to zone was no better either.** Price reached the next zone in 28.3% of finished trades. Luck alone would give 30.4% for those distances.
+- **Some small groups looked positive,** such as zone-to-zone trades in 2026 (+$2.18, 148 trades). Their 95% ranges all include losses, and with this many groups a few should look good by luck.
+
+## 5. Discussion
+
+**Why is a better-than-guessing model not profitable?** It is most confident when price has already moved toward a target. It is often right, but little of the move is left to earn. Among its most confident bounce calls in regular hours, a version with history and 24 candles was right 66% of the time, and still lost money overall.
+
+**Why did more indicators not help?** EMAs, RSI, MACD, VWAP and volume profile are all calculated from the same price and volume. They describe that information again and add little that is new.
+
+**What about real trading results?** A good short run is weak evidence. Drawing two weeks of trades (2 a day) from the losing rejection-candle rule still gave a profit 22% of the time (one-off simulation). Proving a real edge of $5 per trade would take around 330 trades.
+
+## 6. Limitations
+
+- **One market, three years.** Results may differ elsewhere or in other conditions.
+- **Fixed rules, not a trader's judgment.** Choosing trades, managing exits and reading news are not tested. The indicator's daily-bias filter, news pauses, pullback entries and trade grades are not included.
+- **Levels were not compared with the live TradingView chart,** so small differences are possible.
+- **Many versions were tried on the same period,** roughly 30. Any future winner needs the sealed data to confirm it.
+- **The sealed data is not perfectly untouched.** Overall outcome counts and a few label-check plots included it. No model or strategy has been trained, chosen or scored on it.
+- **Touches overlap.** About a third begin before the previous one is settled, so there is less independent evidence than the count suggests.
+
+## 7. Work in progress
+
+1. **Order flow.** Individual trades from the 5 minutes before 8,449 touches (May 2025 to May 2026) are being downloaded. We will test aggression, absorption, large trades and trading speed: information that price bars do not contain.
+2. **Real trades.** Comparing the trader's own NinjaTrader fills with these rules, to see what judgment adds.
+3. **Final test.** The sealed 20% will be used once, and only for an idea that already makes money here.
+
+## 8. Conclusion
+
+At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles and more indicators did not change that. On this evidence, these rules should not be traded with real money.
+
+---
+
+## Appendix A: Reproduce it
+
+Run from this folder. Raw output of every experiment is in `docs/results/`.
+
+    python3.12 -m venv venv && source venv/bin/activate
+    pip install -r requirements.txt
+
+    python -m scripts.download_mes        # price bars. Asks for the API key, shows the cost, waits for "yes"
+    python -m scripts.check_data          # section 2.1
+    python -m scripts.build_touches       # touches.csv, level_history.csv, candles.npy
+    python -m scripts.plot_touches 2      # 20 random touches, for checking labels by eye
+    pytest                                # section 3.6
+
+    python -m scripts.train_model         # sections 4.2 and 4.4
+    python -m scripts.compare_candles     # section 4.3
+    python -m scripts.compare_indicators  # section 4.3
+    python -m scripts.test_rejection      # section 4.4
+    python -m scripts.test_open_space     # section 4.4
+    python -m scripts.make_figures        # all figures
+
+    python -m scripts.build_viewer        # data/viewer.html: browse touches, or practise against the model
+    python -m scripts.case_studies 2      # charts of single guesses
+    python -m scripts.check_costs         # price more data, downloads nothing
+    python -m scripts.download_trades     # order flow before each touch. Shows the cost first, stops near $30
+
+`train_model --final` opens the sealed 20%. Use it once, when everything is decided.
+After changing `scalpml/config.py`, run `build_touches` again first.
+
+## Appendix B: Project layout
+
+| Path | What it holds |
+|---|---|
+| `scalpml/config.py` | Every adjustable number |
+| `scalpml/bars.py` | Load bars, remove roll jumps, build bigger bars |
+| `scalpml/indicators.py` | ATR, VWAP, bias, market type and the extra indicators |
+| `scalpml/levels.py` | S/R zones and their strength |
+| `scalpml/touches.py` | Walk through time and record each touch |
+| `scalpml/features.py`, `candles.py` | What was known at the touch |
+| `scalpml/labels.py` | What happened next (looks ahead on purpose) |
+| `scalpml/model.py` | Time splits, models and probability checks |
+| `scalpml/backtest.py`, `rejection.py` | Pretend trades with costs (look ahead on purpose) |
+| `scalpml/experiment.py` | Compare models that see different inputs |
+| `scripts/`, `tests/` | Commands to run, and the automated checks |
+| `reference/` | The TradingView indicator |
+| `docs/` | Figures and raw results |
+| `data/`, `plots/` | Not in git |
+
+## Appendix C: Columns in `touches.csv`
+
+69 columns: 9 that identify the touch (`time_ny`, `level_id`, `side`, `level`, `price` and so on), 32 main features, 8 history features (`hist_`), 18 extra indicators (`x_`) and 2 answers (`y_`).
+
+- **`y_` columns are the future.** Never use them as features.
+- Most distances are in ATRs. For columns ending in `_in` or starting with `move_in`, positive means pushing into the level.
+- The file includes the sealed period. Do not study results from May 20, 2026 onward.

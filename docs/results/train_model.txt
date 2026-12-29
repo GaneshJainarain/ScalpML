@@ -1,0 +1,54 @@
+Practice data 19,694 touches to 2026-05-20. Sealed: 4,924 touches after that.
+  train  6,563 -> test 2024-10-22 to 2025-01-31 (2,188)  log loss gain: price position only +0.0343  logistic +0.0695  lightgbm +0.0611
+  train  8,751 -> test 2025-01-31 to 2025-05-07 (2,188)  log loss gain: price position only +0.0330  logistic +0.0408  lightgbm +0.0582
+  train 10,940 -> test 2025-05-07 to 2025-08-05 (2,189)  log loss gain: price position only +0.0315  logistic +0.0617  lightgbm +0.0651
+  train 13,129 -> test 2025-08-05 to 2025-11-10 (2,188)  log loss gain: price position only +0.0374  logistic +0.0796  lightgbm +0.0762
+  train 15,317 -> test 2025-11-10 to 2026-02-16 (2,188)  log loss gain: price position only +0.0321  logistic +0.0834  lightgbm +0.0875
+  train 17,505 -> test 2026-02-16 to 2026-05-20 (2,189)  log loss gain: price position only +0.0452  logistic +0.0927  lightgbm +0.0961
+
+PREDICTIONS on 13,130 unseen touches
+model                 accuracy     gain vs guess (95% range)  log loss       improvement (95% range)
+always most common       39.0%       +0.0% (+0.0% to +0.0%)    1.2579     +0.0000 (+0.0000 to +0.0000)
+price position only      41.6%       +2.6% (+1.9% to +3.2%)    1.2223     +0.0356 (+0.0310 to +0.0401)
+logistic                 42.5%       +3.4% (+2.5% to +4.3%)    1.1866     +0.0713 (+0.0631 to +0.0790)
+lightgbm                 42.2%       +3.1% (+2.2% to +4.1%)    1.1838     +0.0740 (+0.0664 to +0.0814)
+
+WHERE IS THE SKILL? AUC, 0.5 = coin flip
+  price position only   bounce or break 0.654   nothing or something 0.565
+  logistic              bounce or break 0.644   nothing or something 0.762
+  lightgbm              bounce or break 0.638   nothing or something 0.793
+
+ARE THE PROBABILITIES HONEST? logistic  (model said -> really happened, n about 2626 each)
+  bounce   22%->23%  32%->34%  37%->37%  43%->43%  59%->58%
+  break    15%->17%  21%->22%  24%->25%  28%->27%  39%->41%
+  fakeout  16%->16%  26%->25%  30%->30%  34%->33%  40%->36%
+  nothing  1%->1%  2%->2%  4%->5%  8%->9%  18%->17%
+  average miss 1.0%
+
+ARE THE PROBABILITIES HONEST? lightgbm  (model said -> really happened, n about 2626 each)
+  bounce   22%->25%  30%->33%  37%->37%  43%->43%  59%->58%
+  break    16%->17%  21%->21%  25%->25%  29%->29%  41%->40%
+  fakeout  16%->16%  25%->25%  30%->29%  34%->33%  42%->36%
+  nothing  1%->0%  2%->2%  4%->4%  8%->9%  19%->18%
+  average miss 1.1%
+
+PROFIT, $ per trade for 1 contract, one position at a time
+strategy                     trades   win  before costs        1 tick (95% range)  2 ticks  total 1t  max drop
+fade every touch             10,115   40%         -0.01     -4.31 (-5.02 to -3.62)    -6.81   -43,571   -43,740
+follow every touch            8,923   43%         +0.45     -3.85 (-4.78 to -2.91)    -6.35   -34,327   -34,335
+price position only             297   27%         +2.88     -1.42 (-5.51 to +2.95)    -3.92      -423      -916
+logistic                      1,421   40%         -0.29     -4.59 (-7.79 to -1.36)    -7.09    -6,527    -6,728
+lightgbm                      2,267   39%         +0.78     -3.52 (-5.63 to -1.47)    -6.02    -7,990    -8,353
+  fade every touch, 09:30-16:00  3,445   41%         -0.21     -4.51 (-6.08 to -2.94)    -7.01   -15,540   -16,924
+  follow every touch, 09:30-16:00  3,011   44%         +1.62     -2.68 (-4.90 to -0.47)    -5.18    -8,074    -9,825
+  price position only, 09:30-16:00    162   32%         +5.88     +1.58 (-5.47 to +9.06)    -0.92      +256      -419
+  logistic, 09:30-16:00         972   41%         -0.64     -4.94 (-9.16 to -0.56)    -7.44    -4,798    -5,357
+  lightgbm, 09:30-16:00       1,351   42%         +1.94     -2.36 (-5.54 to +0.77)    -4.86    -3,189    -3,738
+
+RANDOM ENTRIES with the same trades and time of day, before costs
+  logistic: model -0.29, random -0.02
+  lightgbm: model +0.78, random -0.39
+
+CAN THIS BACKTEST FIND AN EDGE? Given the true answers: +25.83 per trade after costs (n=7,712)
+
+LIGHTGBM LEANS ON: depth_in_zone 19%, minute_ny 17%, volume_5m 6%, range_pos 5%, volume_touch 5%, move_in_5m 4%, atr 4%, move_in_15m 4%

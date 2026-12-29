@@ -1,0 +1,15 @@
+3,218 signals. Tested on 2,146 from 2024-08-22 to 2026-05-18. Median risk $32 per contract
+
+$ per trade, 1 contract
+                                  trades   win    gross   after 1 tick (95% range)  2 ticks    total max drop
+every rejection candle             1,747   48%    -1.24    -5.54 (-7.10 to -3.94)    -8.04   -9,670   -9,760
+  market type allows it              409   50%    -0.53    -4.83 (-8.45 to -1.17)    -7.33   -1,976   -2,025
+  logistic picks                      78   51%    +2.15    -2.15 (-10.56 to +6.16)    -4.65     -168     -556
+  lightgbm picks                     253   44%    -4.66    -8.96 (-13.42 to -4.43)   -11.46   -2,266   -2,393
+  every, 2024                        460   46%    -2.07    -6.37 (-9.25 to -3.54)    -8.87   -2,931   -3,056
+  every, 2025                      1,000   47%    -1.41    -5.71 (-7.94 to -3.53)    -8.21   -5,711   -5,771
+  every, 2026                        287   51%    +0.72    -3.58 (-7.85 to +0.86)    -6.08   -1,027   -1,144
+
+same trades on random days: gross -0.23 (n=17,470)
+logistic: can it tell winners from losers? AUC 0.495 (0.5 = coin flip)
+lightgbm: can it tell winners from losers? AUC 0.479 (0.5 = coin flip)

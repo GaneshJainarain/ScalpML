@@ -1,0 +1,20 @@
+3,218 bounces, 2,892 with a strong zone ahead, median space 1.7 ATR
+
+WHERE DID PRICE GO? 1,628 bounces with open space: {'stopped': 66.0, 'next zone': 26.0, '16:00 exit': 7.9}
+of those that finished, reached the next zone 28.3%; pure chance for those distances 30.4%
+movement vs usual for the time of day: hour before 0.82x, hour after 0.84x
+
+$ per trade, 1 contract
+                                  trades   win    gross   after 1 tick (95% range)  2 ticks    total max drop
+bounce to next zone                1,270   32%    -0.72    -5.02 (-7.57 to -2.42)    -7.52   -6,374   -7,041
+  market type allows it              327   31%    -1.26    -5.56 (-11.47 to -0.30)    -8.06   -1,818   -2,373
+  market type is RANGE               506   32%    +0.07    -4.23 (-8.59 to +0.13)    -6.73   -2,142   -2,679
+  open space 1.5-3 ATR               822   36%    -0.18    -4.48 (-7.20 to -1.66)    -6.98   -3,680   -4,276
+  open space 3-6 ATR                 455   28%    +0.02    -4.28 (-8.97 to +0.68)    -6.78   -1,947   -2,961
+  open space 6+ ATR                   96   24%    -4.55    -8.85 (-18.61 to +2.64)   -11.35     -850     -922
+  2024                               627   33%    -1.22    -5.52 (-8.51 to -2.48)    -8.02   -3,461   -3,688
+  2025                               495   29%    -2.24    -6.54 (-10.95 to -2.02)    -9.04   -3,235   -3,334
+  2026                               148   36%    +6.48    +2.18 (-7.44 to +11.96)    -0.32     +323     -657
+
+same trades on random days: gross -0.22 (n=12,700)
+median risk $29, median reward $67

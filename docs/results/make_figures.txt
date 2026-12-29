@@ -1,0 +1,12 @@
+  strength 0-20: bounce 39.6% (37.7 to 41.5), n=2,594
+  strength 20-30: bounce 39.6% (38.2 to 40.8), n=5,509
+  strength 30-45: bounce 39.2% (38.0 to 40.4), n=7,934
+  strength 45-60: bounce 37.4% (35.5 to 39.4), n=2,596
+  strength 60-100: bounce 37.1% (34.3 to 40.0), n=1,061
+3,218 bounces, 2,892 with a strong zone ahead, median space 1.7 ATR
+  Bounce, then ride to the next zone: -5.02 (-7.57 to -2.42), before costs -0.72, n=1,270
+  Wait for a rejection candle: -5.54 (-7.10 to -3.94), before costs -1.24, n=1,747
+  LightGBM picks at the touch: -3.52 (-5.63 to -1.47), before costs +0.78, n=2,267
+  Trade every break at the touch: -3.85 (-4.78 to -2.91), before costs +0.45, n=8,923
+  Trade every bounce at the touch: -4.31 (-5.02 to -3.62), before costs -0.01, n=10,115
+  strength ranks 16 of 36
