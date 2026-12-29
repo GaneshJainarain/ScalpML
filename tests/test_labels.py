@@ -39,3 +39,11 @@ def test_touch_minute_that_already_closed_through():
     m = {"time": np.datetime64("2025-01-06T15:00") + np.arange(7) * np.timedelta64(1, "m"),
          "high": p, "low": p, "close": p, "bar_end": np.array([0, 0, 0, 0, 1, 0, 1], bool)}
     assert label_touch(m, 4, 1, 100, 99, 2.0) == ("fakeout", 6)
+
+
+def test_strict_fakeout_must_return_to_the_original_side(monkeypatch):
+    from scalpml import config as c
+    path = [IN, IN, IN, THROUGH] + [IN] * 5 + [100.5] * 5  # minute 9 closes inside the zone, minute 14 above it
+    assert run(path) == ("fakeout", 9)
+    monkeypatch.setattr(c, "FULL_RETURN", True)
+    assert run(path) == ("fakeout", 14)

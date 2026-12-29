@@ -5,6 +5,7 @@ __pycache__/
 data/
 plots/
 *.csv
+!docs/results/*.csv
 *.csv.gz
 *.parquet
 .DS_Store

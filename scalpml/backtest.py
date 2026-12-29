@@ -61,13 +61,13 @@ def cost(ticks):
     return 2 * (c.FEE_PER_SIDE + ticks * c.TICK_VALUE)
 
 
-def expected_dollars(train, test, p):
+def expected_dollars(train, test, p, labels=LABELS):
     """Average result per label in TRAINING, weighted by the model's probabilities, minus 1-tick costs."""
     ev = {}
     for name, sign in [("fade", 1), ("follow", -1)]:
         # Measure exits from the zone edge, then subtract where price is now: a late entry earns less
         exit_from_edge = train[f"y_{name}"] / train.atr - sign * train.depth_in_zone
-        by_label = exit_from_edge.groupby(train.y_label).mean().reindex(LABELS).to_numpy()
+        by_label = exit_from_edge.groupby(train.y_label).mean().reindex(labels).to_numpy()
         ev[name] = (p @ by_label + sign * test.depth_in_zone.to_numpy()) * test.atr.to_numpy() * c.POINT_VALUE - cost(1)
     return pd.DataFrame(ev, index=test.index)
 

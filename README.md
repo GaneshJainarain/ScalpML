@@ -10,8 +10,9 @@
 
 **Traders swear by support and resistance. We recorded 24,619 touches and tested models on 13,130 they had never seen.**
 
-- **It predicts slightly better than guessing:** 42.5% against 39.0%.
-- **It still loses money:** the best of five main strategies made -$3.52 per trade after costs.
+- **Seven kinds of model all predict slightly better than guessing:** 41% to 43% right, against 39.0%.
+- **None makes money:** all 12 main models and rules lost on average after costs.
+- **We questioned our own labels:** 46% of "bounces" later closed through the level anyway, and seven other definitions didn't reveal an edge either.
 - **"Stronger" levels didn't bounce more,** and 18 extra indicators added nothing reliable.
 - **Leakage is tested, not assumed:** scrambling the future leaves every past feature unchanged.
 
@@ -23,7 +24,7 @@
 
 ## Abstract
 
-We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, logistic regression and LightGBM were right 42.5% and 42.2% of the time, against 39.0% for always guessing "bounce". Their probabilities were accurate, but every main strategy lost money after costs, by $3.52 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. **We find no tradable edge so far.** A test of order flow is under way, and the newest 20% of the data has not been used to score any model or strategy.
+We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** A test of order flow is under way, and the newest 20% of the data has not been used to score any model or strategy.
 
 **At a glance**
 
@@ -33,8 +34,8 @@ We ask whether a model can tell, at the moment price touches a support or resist
 | Data | 1,060,767 one-minute bars, Dec 26, 2023 to Dec 24, 2026 |
 | Samples | 24,619 touches: 19,694 for research, 4,924 sealed, 1 dropped between them |
 | Inputs | 32 main features, plus 8 history and 18 extra indicator features, and up to 48 candles |
-| Best accuracy | 42.5%, against 39.0% for guessing |
-| Best main strategy | -$3.52 per trade after costs (95% range -$5.63 to -$1.47) |
+| Best accuracy | 43.0% (average of seven models), against 39.0% for guessing |
+| Best main result | -$1.35 per trade after costs (random forest, 95% range -$4.43 to +$1.90) |
 
 ## 1. Introduction
 
@@ -147,7 +148,7 @@ Optional groups, tested separately:
 
 ### 3.4 Models and testing
 
-- **Models:** logistic regression, then LightGBM. Settings were fixed in advance and not tuned.
+- **Models:** logistic regression and LightGBM are the main models. Five others are compared in section 4.3. Settings were fixed before seeing results on market data, and not tuned.
 - **Walk-forward:** six rounds. Each trains on the past and tests on the next block, from Oct 22, 2024 to May 20, 2026.
 - **Purging:** training touches whose outcome overlaps the test period are dropped.
 - **Sealed data:** the newest 20% (from May 20, 2026) is kept for one final test.
@@ -162,7 +163,7 @@ One MES contract, $0.90 in fees per side, and 1 or 2 ticks ($1.25 each) of slipp
 
 ### 3.6 Safeguards
 
-59 automated tests pass. The main ones:
+67 automated tests pass. The main ones:
 
 - Replacing all data after a touch with nonsense leaves every earlier feature unchanged.
 - The same check *does* change the labels, so it would catch a real leak.
@@ -210,7 +211,30 @@ The models beat guessing, and their probabilities can be trusted: the average mi
 ![Most used features](docs/figures/5_importance.png)
 ***Figure 9.** The 12 features LightGBM uses most. Level strength ranks 16th of 36 inputs.*
 
-### 4.3 More information
+### 4.3 Other kinds of model
+
+If the limit were the choice of model, very different ones should give different answers. They do not.
+
+| Model | Accuracy (95% range) | Log loss | Trades | $ per trade after costs (95% range) |
+|---|---|---|---|---|
+| Logistic regression | 42.5% (41.6% to 43.4%) | 1.1866 | 1,421 | -4.59 (-7.79 to -1.36) |
+| LightGBM | 42.2% (41.3% to 43.0%) | 1.1838 | 2,267 | -3.52 (-5.63 to -1.47) |
+| Random forest | 42.6% (41.7% to 43.5%) | 1.1872 | 1,863 | **-1.35** (-4.43 to +1.90) |
+| Extra trees | 42.1% (41.2% to 43.0%) | 1.2039 | 2,738 | -3.28 (-4.96 to -1.55) |
+| Nearest neighbors | 41.1% (40.2% to 42.0%) | 1.2172 | 3,376 | -3.14 (-4.49 to -1.71) |
+| Neural network | 42.5% (41.6% to 43.4%) | 1.1870 | 1,749 | -2.63 (-5.00 to -0.24) |
+| GRU on 24 candles | 42.6% (41.8% to 43.5%) | **1.1830** | 1,756 | -4.53 (-7.23 to -1.83) |
+| Average of all seven | **43.0%** (42.1% to 43.9%) | 1.1831 | 1,749 | -3.83 (-6.26 to -1.43) |
+
+![Accuracy and profit by model](docs/figures/results_models.png)
+***Figure 10.** Every model on the same 13,130 touches.*
+
+- **All land within two points of each other.** That suggests the limit is the information in the data, not the model.
+- **The GRU reads two hours of candles in order and still gains nothing reliable** over LightGBM (+0.0008 log loss, range -0.0032 to +0.0049). It can learn from order: in a made-up puzzle that depends on it, it is right over 90% of the time.
+- **Random forest lost least, but its range includes both losses and gains.** With eight tries, one should look better by luck, so this is not evidence of an edge.
+- **Agreement helps a little.** All seven agree on 52% of touches, and are then right 48.7% of the time.
+
+### 4.4 More information
 
 LightGBM on the same 13,130 touches. Improvement is the drop in log loss compared with the main features, so above zero is better.
 
@@ -228,14 +252,14 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 | + all 18 indicators | 42.2% | -0.0007 (-0.0030 to +0.0017) | -3.32 |
 
 ![Effect of more inputs](docs/figures/results_inputs.png)
-***Figure 10.** The same results with their 95% ranges.*
+***Figure 11.** The same results with their 95% ranges.*
 
 **None gives a reliable improvement.** Logistic regression showed the same pattern.
 
-### 4.4 Profit
+### 4.5 Profit
 
 ![Profit per trade by strategy](docs/figures/4_profit.png)
-***Figure 11.** Dollars per trade for the five main strategies.*
+***Figure 12.** Dollars per trade for the five main strategies.*
 
 | Strategy | Trades | Win rate | Before costs | After costs, 1 tick (95% range) | 2 ticks |
 |---|---|---|---|---|---|
@@ -246,16 +270,59 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 | Bounce, then ride to the next zone | 1,270 | 32% | -$0.72 | **-$5.02** (-7.57 to -2.42) | -$7.52 |
 
 ![Running profit by strategy](docs/figures/results_running.png)
-***Figure 12.** Running total for each strategy. Grey: before costs. Blue: after costs. The scales differ between panels.*
+***Figure 13.** Running total for each strategy. Grey: before costs. Blue: after costs. The scales differ between panels.*
 
 - **Before costs, the results are close to zero.** Costs then turn them into steady losses.
 - **Rejection candles were no better than chance.** The same trades on random days made -$0.23 before costs, against -$1.24.
 - **Riding from zone to zone was no better either.** Price reached the next zone in 28.3% of finished trades. Luck alone would give 30.4% for those distances.
 - **Some small groups looked positive,** such as zone-to-zone trades in 2026 (+$2.18, 148 trades). Their 95% ranges all include losses, and with this many groups a few should look good by luck.
 
+### 4.6 Are the labels too rigid?
+
+While reviewing individual charts, the author noticed a problem: *price often moves a little in one direction, earns the "bounce" label, and then turns around and goes the other way.* Is a fixed 1.5 ATR target too rigid to describe what really happens? If so, the models may be learning the wrong thing. We checked in two steps.
+
+![A bounce that did not hold](docs/figures/labels_example.png)
+***Figure 14.** The problem in one randomly drawn example, a resistance touch on January 23, 2024. Price fell to the bounce target 14 minutes after the touch, then closed above the level 95 minutes later.*
+
+**Step 1: what happens after the label?** We followed 18,607 touches for two hours, past the moment each label was given.
+
+| Label | What happened later within the two hours |
+|---|---|
+| Bounce | 46% closed through the level anyway |
+| Break | 46% closed back on the original side |
+| Fakeout | 78% closed through the level again |
+
+**The concern was justified.** "Bounce" means that price *moved 1.5 ATR away first*, not that *the level held*. Even so, the label is not empty: two hours after the touch, price was still on the original side for 69% of bounces, against 28% of breaks. Fakeouts were close to a coin flip (49% original side, 44% broken side).
+
+**Step 2: do other definitions work better?** We fixed seven alternatives in advance and tested LightGBM on each. Compare each model only with the guess on its own line, because every definition has a different "most common" answer.
+
+| Definition | Guess | Model | $ per trade after costs (95% range) |
+|---|---|---|---|
+| Current: 1.5 ATR within 60 minutes | 39.0% | 42.0% | -3.51 (-5.81 to -1.25) |
+| Smaller move: 1 ATR | 50.2% | 51.8% | -4.14 (-5.95 to -2.46) |
+| Bigger move: 2.5 ATR within 2 hours | 44.5% | 46.1% | -3.33 (-6.46 to -0.14) |
+| Much bigger move: 4 ATR within 4 hours | 58.1% | 58.0% | -1.74 (-5.96 to +2.45) |
+| A break must clear the zone by 0.25 ATR | 43.3% | 44.7% | -2.96 (-5.40 to -0.44) |
+| A fakeout must return all the way | 39.0% | 41.9% | -2.10 (-4.41 to +0.22) |
+| No target: where is price after 60 minutes? | 50.5% | **50.4%** | -3.57 (-5.66 to -1.26) |
+| No target: where is price after 2 hours? | 50.8% | **51.0%** | -4.82 (-7.23 to -2.47) |
+
+![Where price ended up, and profit by definition](docs/figures/labels_check.png)
+***Figure 15.** Left: where price was two hours after the touch, for each label. Right: profit under each definition, with 95% ranges.*
+
+**What we learned:**
+
+- **Changing the definition did not create an edge.** All eight lose money on average. Two have ranges that reach above zero, which is not surprising with eight tries.
+- **The last two rows matter most.** They have no target to be too rigid about. They simply ask whether the level held, and there the model is no better than guessing.
+- **This explains the 42%.** The models can partly tell which line price reaches *first*, mainly because they can see which one is closer. They cannot tell whether the level will *hold*.
+
+We kept the original labels, because no alternative was clearly better, and will score the order-flow test on both questions: which line is reached first, and whether the level holds.
+
 ## 5. Discussion
 
 **Why is a better-than-guessing model not profitable?** It is most confident when price has already moved toward a target. It is often right, but little of the move is left to earn. Among its most confident bounce calls in regular hours, a version with history and 24 candles was right 66% of the time, and still lost money overall.
+
+**Were we asking the wrong question?** Partly. Section 4.6 shows that a "bounce" often does not last. But asking directly whether the level holds gave the models nothing to work with, so the labels are not what hides an edge.
 
 **Why did more indicators not help?** EMAs, RSI, MACD, VWAP and volume profile are all calculated from the same price and volume. They describe that information again and add little that is new.
 
@@ -266,7 +333,7 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 - **One market, three years.** Results may differ elsewhere or in other conditions.
 - **Fixed rules, not a trader's judgment.** Choosing trades, managing exits and reading news are not tested. The indicator's daily-bias filter, news pauses, pullback entries and trade grades are not included.
 - **Levels were not compared with the live TradingView chart,** so small differences are possible.
-- **Many versions were tried on the same period,** roughly 30. Any future winner needs the sealed data to confirm it.
+- **Many versions were tried on the same period,** more than 40. Any future winner needs the sealed data to confirm it.
 - **The sealed data is not perfectly untouched.** Overall outcome counts and a few label-check plots included it. No model or strategy has been trained, chosen or scored on it.
 - **Touches overlap.** About a third begin before the previous one is settled, so there is less independent evidence than the count suggests.
 
@@ -278,7 +345,7 @@ LightGBM on the same 13,130 touches. Improvement is the drop in log loss compare
 
 ## 8. Conclusion
 
-At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles and more indicators did not change that. On this evidence, these rules should not be traded with real money.
+At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome. On this evidence, these rules should not be traded with real money.
 
 ---
 
@@ -308,11 +375,14 @@ Run from this folder. Raw output of every experiment is in `docs/results/`.
     python -m scripts.plot_touches 2      # 20 random touches, for checking labels by eye
     pytest                                # section 3.6
 
-    python -m scripts.train_model         # sections 4.2 and 4.4
-    python -m scripts.compare_candles     # section 4.3
-    python -m scripts.compare_indicators  # section 4.3
-    python -m scripts.test_rejection      # section 4.4
-    python -m scripts.test_open_space     # section 4.4
+    python -m scripts.train_model         # sections 4.2 and 4.5
+    python -m scripts.compare_candles     # section 4.4
+    python -m scripts.compare_indicators  # section 4.4
+    pip install torch                     # only for the next line
+    python -m scripts.compare_models      # section 4.3
+    python -m scripts.test_rejection      # section 4.5
+    python -m scripts.test_open_space     # section 4.5
+    python -m scripts.compare_labels      # section 4.6
     python -m scripts.make_figures        # all figures
 
     python -m scripts.build_viewer        # data/viewer.html: browse touches, or practise against the model
@@ -335,6 +405,7 @@ After changing `scalpml/config.py`, run `build_touches` again first.
 | `scalpml/features.py`, `candles.py` | What was known at the touch |
 | `scalpml/labels.py` | What happened next (looks ahead on purpose) |
 | `scalpml/model.py` | Time splits, models and probability checks |
+| `scalpml/zoo.py` | The five extra models |
 | `scalpml/backtest.py`, `rejection.py` | Pretend trades with costs (look ahead on purpose) |
 | `scalpml/experiment.py` | Compare models that see different inputs |
 | `scripts/`, `tests/` | Commands to run, and the automated checks |

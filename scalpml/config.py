@@ -4,6 +4,7 @@
 MOVE_ATR = 1.5        # bounce / break distance, measured from the zone edge
 BREAK_BUFFER = 0.0    # extra ATR a 5m close must clear beyond the zone edge
 MAX_MINUTES = 60      # no outcome by then = "nothing"
+FULL_RETURN = False   # True: a fakeout must close all the way back on the original side
 
 # Support / resistance
 PIVOT_LEN = 10        # bars each side, so a swing is known 10 bars late

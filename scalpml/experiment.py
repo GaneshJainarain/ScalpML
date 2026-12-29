@@ -9,6 +9,7 @@ from sklearn.metrics import roc_auc_score
 from scalpml import backtest as bt, model as md
 from scalpml.bars import load_1m, session_date
 
+
 def inputs(df, candles, keep, n):
     parts = [] if keep is None else [md.make_features(df, keep)]
     if n:
@@ -17,12 +18,23 @@ def inputs(df, candles, keep, n):
     return pd.concat(parts, axis=1)
 
 
-def compare(setups, save_to=None):
+def load():
+    """(prices, research touches, candles, walk-forward folds). The sealed 20% is dropped here."""
     raw, touches, candles = load_1m(), md.load_touches(), np.load("data/candles.npy")
     assert len(touches) == len(candles), "run build_touches again"
     dev, holdout = md.split_holdout(touches)
     del holdout
-    folds = list(md.walk_forward(dev))
+    return raw, dev, candles, list(md.walk_forward(dev))
+
+
+def trades_from(probs, folds, traded):
+    """The trades a model would have taken, fold by fold."""
+    return pd.concat([bt.choose_trades(traded.loc[te.index], bt.expected_dollars(traded.loc[tr.index], traded.loc[te.index], q))
+                      for (tr, te), q in zip(folds, probs)])
+
+
+def compare(setups, save_to=None):
+    raw, dev, candles, folds = load()
     traded = bt.add_trades(dev, raw)
 
     def run(job):
@@ -50,8 +62,7 @@ def compare(setups, save_to=None):
             base = loss
         lo, hi = md.interval(base - loss, days)
         auc = roc_auc_score(y[two] == "bounce", (p[:, 0] / (p[:, 0] + p[:, 1]))[two])
-        trades = pd.concat([bt.choose_trades(traded.loc[te.index], bt.expected_dollars(traded.loc[tr.index], traded.loc[te.index], q))
-                            for (tr, te), q in zip(folds, probs)])
+        trades = trades_from(probs, folds, traded)
         net = trades.gross - bt.cost(1)
         a, b = md.interval(net, session_date(pd.DatetimeIndex(trades.time_utc)))
         print(f"{kind:9} {name:25}{acc.mean():9.1%}{(base - loss).mean():+14.4f} ({lo:+.4f} to {hi:+.4f}){auc:16.3f}{len(trades):8,}{net.mean():+12.2f} ({a:+.2f} to {b:+.2f})")

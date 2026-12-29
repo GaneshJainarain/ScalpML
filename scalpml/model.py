@@ -1,7 +1,6 @@
 """Time splits, the two models, and how good their probabilities are."""
 import numpy as np
 import pandas as pd
-from lightgbm import LGBMClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -54,6 +53,7 @@ def logistic():
 
 
 def lightgbm():  # small, slow-learning trees: cautious on noisy data. Not tuned.
+    from lightgbm import LGBMClassifier  # loaded only here: on a Mac it crashes PyTorch in the same process
     return LGBMClassifier(n_estimators=200, learning_rate=0.03, num_leaves=15, min_child_samples=200,
                           subsample=0.8, subsample_freq=1, colsample_bytree=0.7, reg_lambda=5,
                           random_state=0, n_jobs=4, deterministic=True, force_row_wise=True, verbose=-1)

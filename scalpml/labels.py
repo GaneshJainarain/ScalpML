@@ -15,6 +15,7 @@ def label_touch(m, i, side, top, bot, atr):
     bounce_at = near + c.MOVE_ATR * atr
     break_at = far - c.MOVE_ATR * atr
     through_at = far - c.BREAK_BUFFER * atr
+    back_at = near if c.FULL_RETURN else far
     end = m["time"][i] + np.timedelta64(c.MAX_MINUTES + 1, "m")  # the touch minute ends 1 min after its start
 
     # The touch minute may itself end a 5m bar that closed through: already known, so start from there
@@ -35,6 +36,6 @@ def label_touch(m, i, side, top, bot, atr):
         else:
             if worst <= break_at:
                 return "break", j
-            if m["bar_end"][j] and close >= far:
+            if m["bar_end"][j] and close >= back_at:
                 return "fakeout", j
     return "nothing", j

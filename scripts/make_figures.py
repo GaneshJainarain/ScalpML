@@ -231,6 +231,69 @@ def inputs():
     assert len(rows) == 9
 
 
+def models():
+    """Every model on the same touches: accuracy and profit. Read from scripts.compare_models."""
+    t = pd.read_csv("docs/results/models.csv")[::-1].reset_index(drop=True)
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13, 4.4), sharey=True)
+    for ax, mid, lo, hi, scale in [(a, "accuracy", "acc_lo", "acc_hi", 100), (b, "net", "net_lo", "net_hi", 1)]:
+        ax.hlines(t.index, t[lo] * scale, t[hi] * scale, color=ZONE, lw=2.5)
+        ax.plot(t[mid] * scale, t.index, "o", color=ZONE, ms=8)
+        ax.grid(axis="x", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    a.set_yticks(t.index, t.model); a.set_xlim(38, 45)
+    a.axvline(39.0, color=INK, lw=1); a.text(39.05, len(t) - .45, "always guess bounce", fontsize=9, color=MUTED)
+    a.set_xlabel("Accuracy, %"); a.set_title("All slightly better than guessing", pad=16)
+    b.axvline(0, color=INK, lw=1); b.set_xlabel("Dollars per trade after fees + 1 tick per side"); b.set_title("None makes money on average", pad=16)
+    save(fig, "results_models")
+
+
+def did_not_hold(dev, m1):
+    """One random touch labelled bounce where price later closed through the level."""
+    day = dev[(dev.y_label == "bounce") & (dev.strength >= 30) & dev.minute_ny.between(570, 840) & ((dev.y_time_utc - dev.time_utc) > pd.Timedelta(minutes=9))]
+    for t in day.sample(frac=1, random_state=1).itertuples():
+        side, k = 1 if t.side == "support" else -1, t.time_utc.floor("5min")
+        bars = resample(m1[k - pd.Timedelta(minutes=75):t.time_utc + pd.Timedelta(minutes=125)], "5min")
+        bars[["open", "high", "low", "close"]] += m1.offset.asof(k)
+        far = t.zone_bot if side == 1 else t.zone_top
+        after = bars[(bars.index >= t.y_time_utc) & (side * bars.close < side * far)]
+        if len(after):
+            break
+    fig, ax = plt.subplots(figsize=(13, 5.4))
+    draw_candles(ax, bars, 6)
+    touch, hit, failed = position(bars, t.time_utc), position(bars, t.y_time_utc), position(bars, after.index[0]) + 1
+    goal = (t.zone_top if side == 1 else t.zone_bot) + side * c.MOVE_ATR * t.atr
+    ax.axhspan(t.zone_bot, t.zone_top, color=ZONE, alpha=.25, lw=0)
+    ax.axhline(goal, color=MUTED, lw=1, ls="--")
+    ax.text(.2, goal, "bounce target", fontsize=9, color=MUTED, va="bottom" if side == 1 else "top")
+    lo, hi = min(bars.low.min(), goal), max(bars.high.max(), goal)
+    ax.set_ylim(lo - (hi - lo) * .05, hi + (hi - lo) * .28)
+    ny = lambda time: time.tz_convert("America/New_York").strftime("%H:%M")
+    end = after.index[0] + pd.Timedelta(minutes=5)
+    for x, text, ha in [(touch, f"Touch {ny(t.time_utc)}", "right"), (hit, f'Labelled "bounce" {ny(t.y_time_utc)}', "left"), (failed, f"Closed through anyway {ny(end)}", "left")]:
+        ax.axvline(x, color=ZONE, lw=1.6, ls="-" if x == touch else ":", ymax=.84)
+        ax.text(x + (.3 if ha == "left" else -.3), hi + (hi - lo) * (.25 if x != failed else .17), text, ha=ha, va="top", fontsize=10.5)
+    save(fig, "labels_example")
+    print(f"  did not hold: {t.time_utc.tz_convert('America/New_York')} {t.side} {t.level:.2f}, bounce at {ny(t.y_time_utc)}, closed through at {ny(end)}")
+
+
+def label_check():
+    """Where price ended up after each label, and profit under eight definitions."""
+    after = pd.read_csv("docs/results/after_labels.csv", index_col=0).loc[["nothing", "fakeout", "break", "bounce"]]
+    table = pd.read_csv("docs/results/labels.csv")[::-1].reset_index(drop=True)
+    fig, (a, b) = plt.subplots(1, 2, figsize=(14, 4.4), width_ratios=[1, 1.05])
+    left = np.zeros(4)
+    for col, name, color, ink in [("original side", "Original side", ZONE, "white"), ("inside", "Inside the zone", GREY, INK), ("broken side", "Broken side", "#f47230", INK)]:
+        a.barh(range(4), after[col], .6, left=left, color=color, edgecolor="white", lw=2, label=name)
+        for y, v in enumerate(after[col]):
+            a.text(left[y] + v / 2, y, f"{v:.0f}%", ha="center", va="center", color=ink, fontsize=10)
+        left += after[col].to_numpy()
+    a.set_yticks(range(4), [x.capitalize() for x in after.index]); a.set_xticks([]); a.spines["bottom"].set_visible(False)
+    a.legend(loc="upper center", bbox_to_anchor=(.5, 0), ncol=3, frameon=False); a.set_title("Where price was 2 hours after the touch, by label")
+    b.hlines(table.index, table.net_lo, table.net_hi, color=ZONE, lw=2.5); b.plot(table.net, table.index, "o", color=ZONE, ms=8)
+    b.axvline(0, color=INK, lw=1); b.set_yticks(table.index, table.rule); b.grid(axis="x", color="#e7e7e7", lw=.7); b.set_axisbelow(True)
+    b.set_xlabel("Dollars per trade after fees + 1 tick per side"); b.set_title("No definition makes money on average")
+    save(fig, "labels_check")
+
+
 def running(rows):
     """Running total for each strategy, with and without costs."""
     fig, axes = plt.subplots(1, 5, figsize=(15, 3.6))
@@ -284,6 +347,9 @@ def main():
     by_hour(dev)
     market_and_speed(dev)
     inputs()
+    models()
+    did_not_hold(dev, remove_roll_jumps(raw))
+    label_check()
 
     folds = list(md.walk_forward(dev))
     splits(dev, folds, sealed_from, end)

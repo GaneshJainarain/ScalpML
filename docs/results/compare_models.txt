@@ -1,0 +1,12 @@
+13,130 unseen touches. Always guessing bounce: 39.0%
+model                      accuracy (95% range)  log loss         better than lightgbm by  bounce v break  trades   gross    after 1 tick (95% range)  2 ticks
+logistic regression       42.5% (41.6% to 43.4%)    1.1866      -0.0028 (-0.0078 to +0.0023)           0.644   1,421   -0.29     -4.59 (-7.79 to -1.36)    -7.09
+lightgbm                  42.2% (41.3% to 43.0%)    1.1838      +0.0000 (+0.0000 to +0.0000)           0.638   2,267   +0.78     -3.52 (-5.63 to -1.47)    -6.02
+random forest             42.6% (41.7% to 43.5%)    1.1872      -0.0034 (-0.0069 to +0.0002)           0.646   1,863   +2.95     -1.35 (-4.43 to +1.90)    -3.85
+extra trees               42.1% (41.2% to 43.0%)    1.2039      -0.0200 (-0.0248 to -0.0151)           0.637   2,738   +1.02     -3.28 (-4.96 to -1.55)    -5.78
+nearest neighbors         41.1% (40.2% to 42.0%)    1.2172      -0.0334 (-0.0392 to -0.0280)           0.604   3,376   +1.16     -3.14 (-4.49 to -1.71)    -5.64
+neural network            42.5% (41.6% to 43.4%)    1.1870      -0.0032 (-0.0074 to +0.0010)           0.641   1,749   +1.67     -2.63 (-5.00 to -0.24)    -5.13
+GRU on 24 candles         42.6% (41.8% to 43.5%)    1.1830      +0.0008 (-0.0032 to +0.0049)           0.644   1,756   -0.23     -4.53 (-7.23 to -1.83)    -7.03
+average of all            43.0% (42.1% to 43.9%)    1.1831      +0.0008 (-0.0025 to +0.0040)           0.647   1,749   +0.47     -3.83 (-6.26 to -1.43)    -6.33
+
+All 7 models agree on 52% of touches. When they agree they are right 48.7% of the time.
