@@ -13,6 +13,7 @@
 - **Seven kinds of model all predict slightly better than guessing:** 41% to 43% right, against 39.0%.
 - **None makes money:** all 75 versions we tried lost on average after costs.
 - **How much price moves is partly predictable. Which way is not:** a network that studied every candle got direction right 50.8% of the time, and needs about 58% to cover costs.
+- **Optimizing made it worse:** tuning the best model on past data took it from -$1.35 to -$3.57 per trade on new data.
 - **We questioned our own labels:** 46% of "bounces" later closed through the level anyway, and seven other definitions didn't reveal an edge either.
 - **Giving trades more room didn't help:** without a stop, 76% of trades won and the strategy still lost money.
 - **We bought order flow too:** 16.6 million individual trades before the touches added nothing.
@@ -441,6 +442,23 @@ The design was fixed in advance. Three random starts were averaged in each of th
 
 Rules, models, inputs, label definitions, order flow, stops and pre-training all end in the same place. The best single version, a random forest, lost $1.35 per trade. If there were a strong edge in these levels, at least one of these very different approaches should have come close to it.
 
+### 4.11 Can we optimize the best model?
+
+The random forest came closest to breaking even, so the natural next step is to tune it. The danger is that tuning until a test looks good only fits that test. We therefore tuned it the way a trader would have to: in each of the six rounds, settings were chosen using **past data only**, then used on the next, unseen block. The 32 combinations (eight forest settings and four levels of pickiness about which trades to take) were fixed in advance.
+
+![Past results did not carry over](docs/figures/optimize_forest.png)
+***Figure 23.** The settings chosen in each round: how they did on past data (hollow) and then on unseen data (filled).*
+
+| Version | Trades | $ per trade after costs (95% range) |
+|---|---|---|
+| Original settings | 1,863 | -1.35 (-4.43 to +1.90) |
+| Optimized on past data | 1,468 | **-3.57** (-6.72 to -0.22) |
+| Best settings picked in hindsight | 417 | +1.20 (-7.53 to +10.64) |
+
+- **Optimizing made it worse.** Four of the six choices looked profitable on past data. Three of those four then lost money.
+- **A good past did not predict a good future.** The average correlation between past and unseen results was -0.13.
+- **The last row is a warning, not a result.** Of the 20 combinations with enough trades to judge, exactly one was profitable. Nothing available beforehand would have pointed to it. Reporting only that row would have turned this study into a false success.
+
 ## 5. Discussion
 
 **Why is a better-than-guessing model not profitable?** It is most confident when price has already moved toward a target. It is often right, but little of the move is left to earn. Among its most confident bounce calls in regular hours, a version with history and 24 candles was right 66% of the time, and still lost money overall.
@@ -456,7 +474,7 @@ Rules, models, inputs, label definitions, order flow, stops and pre-training all
 - **One market, three years.** Results may differ elsewhere or in other conditions.
 - **Fixed rules, not a trader's judgment.** Choosing trades, managing exits and reading news are not tested. The indicator's daily-bias filter, news pauses, pullback entries and trade grades are not included.
 - **Levels were not compared with the live TradingView chart,** so small differences are possible.
-- **Many versions were tried on the same period,** around 80. Any future winner needs the sealed data to confirm it.
+- **Many versions were tried on the same period,** around 110. Any future winner needs the sealed data to confirm it.
 - **The sealed data is not perfectly untouched.** Overall outcome counts and a few label-check plots included it. No model or strategy has been trained, chosen or scored on it.
 - **Touches overlap.** About a third begin before the previous one is settled, so there is less independent evidence than the count suggests.
 
@@ -467,7 +485,7 @@ Rules, models, inputs, label definitions, order flow, stops and pre-training all
 
 ## 8. Conclusion
 
-At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome, order flow, wider stops or a network trained on every candle. On this evidence, these rules should not be traded with real money.
+At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome, order flow, wider stops or a network trained on every candle. Optimizing the best model made it worse. On this evidence, these rules should not be traded with real money.
 
 ---
 
@@ -508,6 +526,7 @@ Run from this folder. Raw output of every experiment is in `docs/results/`.
     python -m scripts.test_order_flow     # section 4.7, after download_trades
     python -m scripts.test_more_room      # section 4.8
     python -m scripts.test_pretrained     # section 4.9, about 8 minutes, needs torch
+    python -m scripts.optimize_forest     # section 4.11
     python -m scripts.make_figures        # all figures
 
     python -m scripts.build_viewer        # data/viewer.html: browse touches, or practise against the model

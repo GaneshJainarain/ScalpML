@@ -371,6 +371,22 @@ def network_touches():
     save(fig, "network_touches")
 
 
+def optimized():
+    text = open("docs/results/optimize_forest.txt").read()
+    found = np.array([tuple(map(float, m)) for m in re.findall(r"past ([+-][\d.]+) per trade -> unseen ([+-][\d.]+)", text)])
+    assert len(found) == 6
+    fig, ax = plt.subplots(figsize=(11, 4.6))
+    ax.axvspan(0, 5.5, color=UP, alpha=.12, lw=0); ax.axvline(0, color=INK, lw=1.2)
+    for y, (past, unseen) in enumerate(found[::-1]):
+        ax.annotate("", (unseen, y), (past, y), arrowprops={"arrowstyle": "-|>", "color": MUTED, "lw": 1.6, "shrinkA": 7, "shrinkB": 7})
+        ax.plot(past, y, "o", mfc="white", mec=ZONE, mew=2, ms=11); ax.plot(unseen, y, "o", color=ZONE, ms=11)
+    ax.set_yticks(range(6), [f"Round {n}" for n in range(6, 0, -1)]); ax.set_xlim(-9, 5.5); ax.set_ylim(-.6, 5.6); ax.grid(axis="x")
+    ax.set_xlabel("Dollars per trade after fees + 1 tick per side")
+    ax.set_title("What worked in the past did not keep working", pad=28)
+    ax.text(0, 1.03, "Hollow: the chosen settings on past data. Filled: the same settings on the next, unseen data.", transform=ax.transAxes, fontsize=10.5, color=MUTED)
+    save(fig, "optimize_forest")
+
+
 def everything(rows):
     """Every version tested, as one dot each: dollars per trade after costs."""
     nets = lambda f, keep=None: (lambda t: t[keep(t)] if keep else t)(pd.read_csv(f"docs/results/{f}.csv")).net.tolist()
@@ -483,6 +499,7 @@ def main():
     profit(rows)
     running(rows)
     everything(rows)
+    optimized()
     importance(dev.loc[folds[-1][0].index])
 
 

@@ -1,0 +1,17 @@
+CHOICES made from past data only
+  round 1: leaf 40, features 0.5, extra $0: past +3.04 per trade -> unseen -5.28 (226 trades)
+  round 2: leaf 100, features sqrt, extra $5: past +1.98 per trade -> unseen +2.04 (168 trades)
+  round 3: leaf 40, features 0.5, extra $0: past +2.77 per trade -> unseen -2.67 (220 trades)
+  round 4: leaf 20, features 0.5, extra $0: past +3.42 per trade -> unseen -7.62 (240 trades)
+  round 5: leaf 100, features 0.5, extra $0: past -3.23 per trade -> unseen -1.28 (198 trades)
+  round 6: leaf 200, features sqrt, extra $0: past -0.67 per trade -> unseen -4.14 (416 trades)
+
+UNSEEN RESULTS, $ per trade                    trades    gross   after 1 tick (95% range)  2 ticks     total
+original settings                               1,863    +2.95    -1.35 (-4.43 to +1.90)    -3.85    -2,515
+optimized on past data                          1,468    +0.73    -3.57 (-6.72 to -0.22)    -6.07    -5,242
+  only rounds where the past was profitable (4)    854    +0.47    -3.83 (-8.57 to +0.73)    -6.33    -3,267
+CHEATING: best in hindsight (40, 0.5, $5)         417    +5.50    +1.20 (-7.53 to +10.64)    -1.30      +501
+
+1 of 20 combinations were profitable over the whole unseen period
+by pickiness (average of 8 forests): {'+$0': '-2.22', '+$5': '-3.11', '+$10': '-2.56'}
+does a good past predict a good future? correlation in each round: -0.35 -0.26 -0.84 +0.58 +0.34 -0.24 (average -0.13, 101 pairs)
