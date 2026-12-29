@@ -1,0 +1,14 @@
+1. ALL CANDLES: forecasts for 105,937 five-minute candles the network had not seen
+  always guessing up: right 49.3%. Needed to cover costs with an equal target and stop: 58.3%
+  direction (which way 1.5 ATR comes first): right 50.8% (50.1% to 51.5%), AUC 0.511
+  direction, its surest 10%: right 52.5% (50.8% to 54.2%)
+  how much price will move (range of the next hour, in ATR): correlation 0.35
+
+2. TOUCHES: 13,130 unseen touches. Better = lower log loss than LightGBM (above 0 = better)
+question              model              guess      accuracy (95% range)         better than LightGBM by  trades   gross    after 1 tick (95% range)
+which line first      LightGBM           39.0%     42.2% (41.3% to 43.0%)      +0.0000 (+0.0000 to +0.0000)   2,267   +0.78     -3.52 (-5.63 to -1.47)
+which line first      not pre-trained    39.0%     42.7% (41.8% to 43.7%)      -0.0008 (-0.0050 to +0.0034)   1,897   +1.14     -3.16 (-5.85 to -0.59)
+which line first      pre-trained        39.0%     42.7% (41.8% to 43.6%)      -0.0004 (-0.0043 to +0.0036)   1,918   +0.52     -3.78 (-6.53 to -0.92)
+did it hold, 60 min   LightGBM           50.5%     50.4% (49.5% to 51.4%)      +0.0000 (+0.0000 to +0.0000)   3,481   +0.11     -4.19 (-6.31 to -2.02)
+did it hold, 60 min   not pre-trained    50.5%     51.2% (50.2% to 52.2%)      +0.0047 (+0.0019 to +0.0073)   3,229   +0.62     -3.68 (-5.96 to -1.30)
+did it hold, 60 min   pre-trained        50.5%     51.5% (50.5% to 52.5%)      +0.0062 (+0.0036 to +0.0088)   3,167   +0.65     -3.65 (-5.94 to -1.23)

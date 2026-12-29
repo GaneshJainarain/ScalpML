@@ -34,6 +34,8 @@ def test_purge_really_removes_rows(touches):
 def test_no_future_or_chart_columns_in_features(touches, fake):
     x = md.make_features(bt.add_trades(touches, fake))
     assert not [col for col in x if col.startswith("y_") or col in md.NOT_FEATURES]
+    with pytest.raises(AssertionError, match="Name answers y_"):
+        md.make_features(touches.assign(held="bounce"))
     assert x.shape[1] == 32 + 1 + 3  # + is_support, market type split into 4 yes/no columns
 
 

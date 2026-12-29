@@ -11,7 +11,8 @@
 **Traders swear by support and resistance. We recorded 24,619 touches and tested models on 13,130 they had never seen.**
 
 - **Seven kinds of model all predict slightly better than guessing:** 41% to 43% right, against 39.0%.
-- **None makes money:** all 12 main models and rules lost on average after costs.
+- **None makes money:** all 75 versions we tried lost on average after costs.
+- **How much price moves is partly predictable. Which way is not:** a network that studied every candle got direction right 50.8% of the time, and needs about 58% to cover costs.
 - **We questioned our own labels:** 46% of "bounces" later closed through the level anyway, and seven other definitions didn't reveal an edge either.
 - **Giving trades more room didn't help:** without a stop, 76% of trades won and the strategy still lost money.
 - **We bought order flow too:** 16.6 million individual trades before the touches added nothing.
@@ -20,13 +21,15 @@
 
 ![Practice mode: guess the outcome, then see what happened](docs/figures/practice_demo.gif)
 
+![Everything we tried](docs/figures/everything.png)
+
 *Think you can beat the model? Practice mode hides the future and lets you guess. It then shows what happened, what the model predicted and what you said, and keeps score. [More about the viewer](#see-it-for-yourself).*
 
 **Contents:** [Data](#2-data) · [Method](#3-method) · [Results](#4-results) · [Discussion](#5-discussion) · [Limitations](#6-limitations) · [Viewer](#see-it-for-yourself) · [Reproduce it](#appendix-a-reproduce-it)
 
 ## Abstract
 
-We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** Order flow, meaning who was buying and selling aggressively before 8,449 of the touches, did not help either. Wider stops raised the win rate to as much as 76%, but larger losses cancelled the gain. The newest 20% of the data has not been used to score any model or strategy.
+We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** Order flow, meaning who was buying and selling aggressively before 8,449 of the touches, did not help either. Wider stops raised the win rate to as much as 76%, but larger losses cancelled the gain. A neural network that first studied every 5-minute candle could partly forecast how much price moves, but not which way (50.8% right, against about 58% needed to cover costs). The newest 20% of the data has not been used to score any model or strategy.
 
 **At a glance**
 
@@ -120,7 +123,7 @@ ATR and the zone are frozen at the touch. Whichever happens first within 60 minu
 | **Nothing** | None of these |
 
 ![One example of each outcome](docs/figures/1_outcomes.png)
-***Figure 3.** One randomly drawn touch per label. Blue band: the level. Blue line: the touch. Dotted line: when the outcome was decided. Grey: the 60-minute window.*
+***Figure 3.** One randomly drawn touch per label. Blue band: the level. Blue line: the touch. Dotted line: when the outcome was decided. Grey: the 60-minute window. Green candles close up, red ones close down.*
 
 ### 3.3 Features
 
@@ -150,7 +153,7 @@ Optional groups, tested separately:
 
 ### 3.4 Models and testing
 
-- **Models:** logistic regression and LightGBM are the main models. Five others are compared in section 4.3. Settings were fixed before seeing results on market data, and not tuned.
+- **Models:** logistic regression and LightGBM are the main models. Five others are compared in section 4.3, and a pre-trained neural network in section 4.9. Settings were fixed before seeing results on market data, and not tuned.
 - **Walk-forward:** six rounds. Each trains on the past and tests on the next block, from Oct 22, 2024 to May 20, 2026.
 - **Purging:** training touches whose outcome overlaps the test period are dropped.
 - **Sealed data:** the newest 20% (from May 20, 2026) is kept for one final test.
@@ -165,7 +168,7 @@ One MES contract, $0.90 in fees per side, and 1 or 2 ticks ($1.25 each) of slipp
 
 ### 3.6 Safeguards
 
-71 automated tests pass. The main ones:
+74 automated tests pass. The main ones:
 
 - Replacing all data after a touch with nonsense leaves every earlier feature unchanged.
 - The same check *does* change the labels, so it would catch a real leak.
@@ -359,7 +362,7 @@ This tests order flow only up to the touch. It says nothing about the order book
 The author raised a second question from reading charts: *sometimes the decision looks wrong for a short while, but then price goes the way that was predicted.* The viewer screenshot in this paper is one such case. On January 28, 2025 the model expected a bounce at support, price broke through and the prediction was marked wrong. Price then turned and rose about 50 points. If this happens often, a wider stop might turn losing predictions into winning ones.
 
 ![Four examples](docs/figures/more_room_examples.png)
-***Figure 17.** Four randomly drawn predictions that were wrong at first. Top: two that came right later. Bottom: two that did not. Blue line: the touch. Blue band: the level.*
+***Figure 17.** Four randomly drawn predictions that were wrong at first. Top: two that came right later. Bottom: two that did not. Blue line: the touch. Blue band: the level. "Wrong" is 1 ATR against the prediction, "right" is 1.5 ATR in its favor.*
 
 **Step 1: does it come right more often than chance?** We followed LightGBM's 13,130 unseen predictions for up to four hours. "Wrong first" means price moved 1 ATR against the prediction before moving 1 ATR in its favor. "Right later" means it then moved 1.5 ATR in the predicted direction. As a control, we did the same for the *exact opposite* of every prediction.
 
@@ -393,6 +396,51 @@ The author raised a second question from reading charts: *sometimes the decision
 
 Holding overnight and adding to losing trades were not tested.
 
+### 4.9 A neural network that studies every candle first
+
+A neural network usually needs far more examples than a few thousand touches. So we gave one more to learn from, in two stages:
+
+1. **Study all candles.** Before each test period, a network read the 5-minute candles up to that point (212,208 in the full dataset) and learned to forecast the next hour from the last four: which way price moves 1.5 ATR first, and how far it rises and falls. No levels were involved.
+2. **Learn the touches.** The same network was then trained on touches, for both questions: which line is reached first, and does the level hold?
+
+The design was fixed in advance. Three random starts were averaged in each of the six rounds, and an identical network *without* stage 1 served as the comparison.
+
+**Stage 1: what can candles tell us at all?** Tested on 105,937 candles the network had not seen:
+
+![How much and which way](docs/figures/network_forecasts.png)
+***Figure 19.** The network's forecasts in ten equal groups. Left: when it expects more movement, more movement follows. Right: when it leans up or down, price barely agrees.*
+
+- **How much price will move is partly predictable.** In the hours it expected to be quietest, price covered 2.8 ATR. In those it expected to be busiest, 4.8 ATR (correlation 0.35).
+- **Which way it will move is almost a coin flip.** It was right 50.8% of the time (95% range 50.1% to 51.5%), against 49.3% for always guessing "up". Its surest 10% reached 52.5%.
+
+![Distance from break-even](docs/figures/network_direction.png)
+***Figure 20.** With an equal target and stop of 1.5 ATR, a trade must be right about 58.3% of the time to cover fees and slippage.*
+
+**Stage 2: does it help at the levels?**
+
+| Question | Model | Guess | Accuracy (95% range) | $ per trade after costs (95% range) |
+|---|---|---|---|---|
+| Which line first | LightGBM | 39.0% | 42.2% (41.3% to 43.0%) | -3.52 (-5.63 to -1.47) |
+| Which line first | Network, not pre-trained | 39.0% | 42.7% (41.8% to 43.7%) | -3.16 (-5.85 to -0.59) |
+| Which line first | Network, pre-trained | 39.0% | 42.7% (41.8% to 43.6%) | -3.78 (-6.53 to -0.92) |
+| Held after 60 minutes | LightGBM | 50.5% | 50.4% (49.5% to 51.4%) | -4.19 (-6.31 to -2.02) |
+| Held after 60 minutes | Network, not pre-trained | 50.5% | 51.2% (50.2% to 52.2%) | -3.68 (-5.96 to -1.30) |
+| Held after 60 minutes | Network, pre-trained | 50.5% | **51.5%** (50.5% to 52.5%) | -3.65 (-5.94 to -1.23) |
+
+![Accuracy at the levels](docs/figures/network_touches.png)
+***Figure 21.** Accuracy on 13,130 unseen touches, with 95% ranges.*
+
+- **Studying every candle first did not create an edge.** On the first question it changed nothing.
+- **On whether a level holds, it was slightly better than LightGBM.** Its probabilities were reliably better (log loss +0.0062, range +0.0036 to +0.0088), but it was right only 1 point more often than guessing. That is far too little to trade.
+- **The useful skill is movement, not direction.** It cannot tell a trader which side to take. It might help with avoiding dead periods or setting target sizes, which we have not tested.
+
+### 4.10 Everything together
+
+![Everything we tried](docs/figures/everything.png)
+***Figure 22.** 75 versions: the four simple rules, plus everything tested in sections 4.3 to 4.9. Each dot is the average result per trade after costs.*
+
+Rules, models, inputs, label definitions, order flow, stops and pre-training all end in the same place. The best single version, a random forest, lost $1.35 per trade. If there were a strong edge in these levels, at least one of these very different approaches should have come close to it.
+
 ## 5. Discussion
 
 **Why is a better-than-guessing model not profitable?** It is most confident when price has already moved toward a target. It is often right, but little of the move is left to earn. Among its most confident bounce calls in regular hours, a version with history and 24 candles was right 66% of the time, and still lost money overall.
@@ -419,7 +467,7 @@ Holding overnight and adding to losing trades were not tested.
 
 ## 8. Conclusion
 
-At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome, order flow or wider stops. On this evidence, these rules should not be traded with real money.
+At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome, order flow, wider stops or a network trained on every candle. On this evidence, these rules should not be traded with real money.
 
 ---
 
@@ -459,6 +507,7 @@ Run from this folder. Raw output of every experiment is in `docs/results/`.
     python -m scripts.compare_labels      # section 4.6
     python -m scripts.test_order_flow     # section 4.7, after download_trades
     python -m scripts.test_more_room      # section 4.8
+    python -m scripts.test_pretrained     # section 4.9, about 8 minutes, needs torch
     python -m scripts.make_figures        # all figures
 
     python -m scripts.build_viewer        # data/viewer.html: browse touches, or practise against the model
@@ -482,7 +531,7 @@ After changing `scalpml/config.py`, run `build_touches` again first.
 | `scalpml/orderflow.py` | Who was aggressive before the touch |
 | `scalpml/labels.py` | What happened next (looks ahead on purpose) |
 | `scalpml/model.py` | Time splits, models and probability checks |
-| `scalpml/zoo.py` | The five extra models |
+| `scalpml/zoo.py`, `pretrain.py` | The extra models, and the network that studies every candle |
 | `scalpml/backtest.py`, `rejection.py` | Pretend trades with costs (look ahead on purpose) |
 | `scalpml/experiment.py` | Compare models that see different inputs |
 | `scripts/`, `tests/` | Commands to run, and the automated checks |

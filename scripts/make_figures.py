@@ -3,8 +3,6 @@ Uses only the older 80% of touches. Needs data/guesses.csv from scripts.compare_
 import re
 
 import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -12,19 +10,9 @@ from scalpml import backtest as bt, config as c, model as md, rejection as rj
 from scalpml.bars import load_1m, remove_roll_jumps, resample, session_date
 from scalpml.indicators import add_indicators
 from scalpml.levels import LevelTracker
-from scripts.plot_touches import INK, MUTED, ZONE, draw, draw_candles, position
+from scripts.plot_touches import draw, draw_candles, position
+from scripts.style import DOWN, GREY, HALO, INK, MUTED, ORANGE, UP, ZONE, plt, save
 from scripts.test_open_space import open_space_trades
-
-GREY = "#c9c8c2"
-plt.rcParams.update({"font.size": 10, "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": INK,
-                     "axes.edgecolor": "#c2c2c2", "axes.spines.top": False, "axes.spines.right": False, "axes.titlelocation": "left"})
-
-
-def save(fig, name):
-    fig.tight_layout()
-    fig.savefig(f"docs/figures/{name}.png", dpi=110)
-    plt.close(fig)
-
 
 def outcomes(dev, m1):
     """Figure 1: one randomly drawn touch for each label."""
@@ -57,7 +45,7 @@ def shares(dev):
         lo, hi = md.interval(hit, days[group == name])
         b.plot([x, x], [lo, hi], color=ZONE, lw=2)
         b.plot(x, hit.mean(), "o", color=ZONE, ms=8)
-        b.text(x + .1, hit.mean(), f"{hit.mean():.1f}%\nn={len(hit):,}", va="center", fontsize=9)
+        b.text(x + .1, hit.mean(), f"{hit.mean():.1f}%\nn={len(hit):,}", va="center", fontsize=9, bbox=HALO)
         print(f"  strength {name}: bounce {hit.mean():.1f}% ({lo:.1f} to {hi:.1f}), n={len(hit):,}")
     b.axhline(share["bounce"], color=MUTED, lw=1, ls="--")
     b.set_xticks(range(5), names); b.set_xlim(-.4, 4.7); b.set_ylim(30, 48)
@@ -74,7 +62,7 @@ def honesty(test, p):
         g = table[table.label == name]
         ax.plot([0, 75], [0, 75], color=MUTED, lw=1, ls="--")
         ax.plot(g.said * 100, g.happened * 100, "-o", color=ZONE, lw=2, ms=6)
-        ax.set_title(name.capitalize()); ax.set_xlabel("Model said, %"); ax.grid(color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+        ax.set_title(name.capitalize()); ax.set_xlabel("Model said, %"); ax.grid()
     axes[0].set_ylabel("Really happened, %")
     save(fig, "3_calibration")
 
@@ -92,9 +80,10 @@ def profit(rows):
         print(f"  {name}: {net.mean():+.2f} ({lo:+.2f} to {hi:+.2f}), before costs {s.gross.mean():+.2f}, n={len(s):,}")
     ax.axvline(0, color=INK, lw=1)
     ax.set_yticks(range(len(rows)), [r[0] for r in reversed(rows)]); ax.set_xlim(-10, 15); ax.set_ylim(-.6, len(rows) - .4)
-    ax.set_xticks(range(-10, 9, 2)); ax.grid(axis="x", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    ax.set_xticks(range(-10, 9, 2)); ax.grid(axis="x")
     ax.set_xlabel("Dollars per trade, 1 MES contract")
-    ax.set_title("Every strategy loses after costs\nFilled: after fees + 1 tick per side, with 95% range. Hollow: before costs.", fontsize=11)
+    ax.set_title("Every strategy loses after costs", pad=28)
+    ax.text(0, 1.03, "Filled: after fees + 1 tick per side, with 95% range. Hollow: before costs.", transform=ax.transAxes, fontsize=10.5, color=MUTED)
     save(fig, "4_profit")
 
 
@@ -138,7 +127,7 @@ def anatomy(dev, m1):
     room = hi - lo
     ax.set_ylim(lo - room * .08, hi + room * .30)
     ax.set_xlim(0, len(bars))
-    ax.fill_between([known, len(bars)], t.zone_bot, t.zone_top, color=ZONE, alpha=.25, lw=0)
+    ax.fill_between([known, len(bars)], t.zone_bot, t.zone_top, color=ZONE, alpha=.18, lw=0)
     ax.axvspan(touch, min(touch + c.MAX_MINUTES / 5, len(bars)), color=MUTED, alpha=.12, lw=0)
     ax.plot([touch, len(bars)], [goal, goal], color=MUTED, lw=1, ls="--")
     ax.plot(x0, t.level, "o", mfc="none", mec=ZONE, ms=16, mew=2.5)
@@ -184,7 +173,7 @@ def by_hour(dev):
         ax.plot(range(22), share[name], "-o", color=ZONE, lw=2, ms=4)
         ax.set_title(name.capitalize())
         ax.set_xticks([0, 6, 12, 18], ["18:00", "00:00", "06:00", "12:00"])
-        ax.grid(axis="y", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+        ax.grid(axis="y")
     axes[0].set_ylabel("Share of touches, %"); axes[0].set_ylim(0, 55)
     save(fig, "dataset_by_hour")
     print("  nothing by hour:", share.nothing.round(1).to_dict())
@@ -224,7 +213,7 @@ def inputs():
         ax.plot(mid, y, "o", color=ZONE, ms=8)
     ax.axvline(0, color=INK, lw=1)
     ax.set_yticks(range(len(rows)), [x[0] for x in reversed(rows)])
-    ax.grid(axis="x", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    ax.grid(axis="x")
     ax.set_xlabel("Improvement over the main features (drop in log loss). Left of zero = worse")
     ax.set_title("More information did not help: no range is clearly above zero")
     save(fig, "results_inputs")
@@ -238,9 +227,9 @@ def models():
     for ax, mid, lo, hi, scale in [(a, "accuracy", "acc_lo", "acc_hi", 100), (b, "net", "net_lo", "net_hi", 1)]:
         ax.hlines(t.index, t[lo] * scale, t[hi] * scale, color=ZONE, lw=2.5)
         ax.plot(t[mid] * scale, t.index, "o", color=ZONE, ms=8)
-        ax.grid(axis="x", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+        ax.grid(axis="x")
     a.set_yticks(t.index, t.model); a.set_xlim(38, 45)
-    a.axvline(39.0, color=INK, lw=1); a.text(39.05, len(t) - .45, "always guess bounce", fontsize=9, color=MUTED)
+    a.axvline(39.0, color=INK, lw=1); a.text(39.1, -.55, "always guess bounce", fontsize=9.5, color=MUTED, va="center"); a.set_ylim(-.85, len(t) - .5)
     a.set_xlabel("Accuracy, %"); a.set_title("All slightly better than guessing", pad=16)
     b.axvline(0, color=INK, lw=1); b.set_xlabel("Dollars per trade after fees + 1 tick per side"); b.set_title("None makes money on average", pad=16)
     save(fig, "results_models")
@@ -261,7 +250,7 @@ def did_not_hold(dev, m1):
     draw_candles(ax, bars, 6)
     touch, hit, failed = position(bars, t.time_utc), position(bars, t.y_time_utc), position(bars, after.index[0]) + 1
     goal = (t.zone_top if side == 1 else t.zone_bot) + side * c.MOVE_ATR * t.atr
-    ax.axhspan(t.zone_bot, t.zone_top, color=ZONE, alpha=.25, lw=0)
+    ax.axhspan(t.zone_bot, t.zone_top, color=ZONE, alpha=.18, lw=0)
     ax.axhline(goal, color=MUTED, lw=1, ls="--")
     ax.text(.2, goal, "bounce target", fontsize=9, color=MUTED, va="bottom" if side == 1 else "top")
     lo, hi = min(bars.low.min(), goal), max(bars.high.max(), goal)
@@ -281,7 +270,7 @@ def label_check():
     table = pd.read_csv("docs/results/labels.csv")[::-1].reset_index(drop=True)
     fig, (a, b) = plt.subplots(1, 2, figsize=(14, 4.4), width_ratios=[1, 1.05])
     left = np.zeros(4)
-    for col, name, color, ink in [("original side", "Original side", ZONE, "white"), ("inside", "Inside the zone", GREY, INK), ("broken side", "Broken side", "#f47230", INK)]:
+    for col, name, color, ink in [("original side", "Original side", ZONE, "white"), ("inside", "Inside the zone", GREY, INK), ("broken side", "Broken side", ORANGE, INK)]:
         a.barh(range(4), after[col], .6, left=left, color=color, edgecolor="white", lw=2, label=name)
         for y, v in enumerate(after[col]):
             a.text(left[y] + v / 2, y, f"{v:.0f}%", ha="center", va="center", color=ink, fontsize=10)
@@ -289,7 +278,7 @@ def label_check():
     a.set_yticks(range(4), [x.capitalize() for x in after.index]); a.set_xticks([]); a.spines["bottom"].set_visible(False)
     a.legend(loc="upper center", bbox_to_anchor=(.5, 0), ncol=3, frameon=False); a.set_title("Where price was 2 hours after the touch, by label")
     b.hlines(table.index, table.net_lo, table.net_hi, color=ZONE, lw=2.5); b.plot(table.net, table.index, "o", color=ZONE, ms=8)
-    b.axvline(0, color=INK, lw=1); b.set_yticks(table.index, table.rule); b.grid(axis="x", color="#e7e7e7", lw=.7); b.set_axisbelow(True)
+    b.axvline(0, color=INK, lw=1); b.set_yticks(table.index, table.rule); b.grid(axis="x")
     b.set_xlabel("Dollars per trade after fees + 1 tick per side"); b.set_title("No definition makes money on average")
     save(fig, "labels_check")
 
@@ -302,12 +291,12 @@ def order_flow():
     a = axes[0]
     a.hlines(t.index, t.better_lo, t.better_hi, color=ZONE, lw=2.5); a.plot(t.better, t.index, "o", color=ZONE, ms=8)
     a.axvline(0, color=INK, lw=1); a.set_yticks(t.index, t.question.str.capitalize() + ", " + t.model)
-    a.grid(axis="x", color="#e7e7e7", lw=.7); a.set_axisbelow(True); a.set_title("Improvement from order flow\n(left of zero = worse)", fontsize=11); a.locator_params(axis="x", nbins=5)
+    a.grid(axis="x"); a.set_title("Improvement from order flow\n(left of zero = worse)", fontsize=11); a.locator_params(axis="x", nbins=5)
     for ax, (key, name) in zip(axes[1:], {"of_push_1m": "Push into the level", "of_absorption": "Absorption", "of_large_push": "Large trades' push", "of_speed": "Speed-up"}.items()):
         v = fifths.loc[key]
         ax.plot(range(5), v, "-o", color=ZONE, lw=2, ms=6); ax.axhline(fifths.to_numpy().mean(), color=MUTED, lw=1, ls="--")
         ax.set_ylim(30, 70); ax.set_xticks([0, 4], ["weakest", "strongest"]); ax.set_xlim(-.6, 4.6); ax.set_title(name, fontsize=11)
-        ax.grid(axis="y", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+        ax.grid(axis="y")
     axes[1].set_ylabel("Level held 60 min, %")
     save(fig, "order_flow")
 
@@ -320,15 +309,89 @@ def more_room():
     a.bar(range(5), t.win * 100, .6, color=ZONE); a.set_title("Win rate rises..."); a.set_yticks([]); a.set_ylim(0, 90)
     for x, v in enumerate(t.win * 100):
         a.text(x, v + 1.5, f"{v:.0f}%", ha="center")
-    b.bar(range(5), t.avg_win, .6, color=ZONE); b.bar(range(5), t.avg_loss, .6, color="#f47230"); b.axhline(0, color=INK, lw=1)
+    b.bar(range(5), t.avg_win, .6, color=ZONE); b.bar(range(5), t.avg_loss, .6, color=ORANGE); b.axhline(0, color=INK, lw=1)
     b.set_title("...but so does the average loss"); b.set_yticks([]); b.set_ylim(-122, 55)
     for x, (w, l) in enumerate(zip(t.avg_win, t.avg_loss)):
         b.text(x, w + 3, f"+${w:.0f}", ha="center"); b.text(x, l - 4, f"-${-l:.0f}", ha="center", va="top")
     d.vlines(range(5), t.net_lo, t.net_hi, color=ZONE, lw=2.5); d.plot(range(5), t.net, "o", color=ZONE, ms=8); d.axhline(0, color=INK, lw=1)
-    d.set_title("$ per trade after costs stays negative"); d.set_ylim(-9, 2); d.grid(axis="y", color="#e7e7e7", lw=.7); d.set_axisbelow(True)
+    d.set_title("$ per trade after costs stays negative"); d.set_ylim(-9, 2); d.grid(axis="y")
     for ax in (a, b, d):
         ax.set_xticks(range(5), names); ax.set_xlabel("Stop distance"); ax.set_xlim(-.6, 4.6)
     save(fig, "more_room_stops")
+
+
+def forecasts():
+    """The pre-trained network on all candles: movement is partly predictable, direction is not."""
+    t = pd.read_csv("docs/results/forecast_groups.csv")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13.5, 4.8))
+    x = np.arange(1, 11)
+    a.bar(x, t.real_move, .7, color=ZONE)
+    for i, v in zip(x, t.real_move):
+        a.text(i, v + .08, f"{v:.1f}", ha="center", fontsize=10)
+    a.set_title("How MUCH price moves: partly predictable"); a.set_ylabel("Real range of the next hour, in ATR"); a.set_ylim(0, 5.6)
+    b.axhspan(58.3, 66, color=UP, alpha=.12, lw=0); b.text(1, 62, "needed to cover costs: 58.3% or more", va="center", color=INK, fontsize=10.5)
+    b.axhline(50, color=INK, lw=1, ls="--"); b.text(.6, 50.8, "coin flip", color=MUTED, fontsize=10)
+    b.plot(x, t.went_up, "-o", color=ZONE, lw=2.5, ms=7)
+    b.set_title("WHICH WAY it moves: almost a coin flip"); b.set_ylabel("Went up first, %"); b.set_ylim(36, 66); b.grid(axis="y")
+    for ax, low, high in ((a, "least\nmovement", "most\nmovement"), (b, "surest\nDOWN", "surest\nUP")):
+        ax.set_xticks([1, 10], [low, high]); ax.set_xlim(.4, 10.6); ax.set_xlabel("The network's forecast, in ten equal groups")
+    save(fig, "network_forecasts")
+
+
+def direction():
+    """How far the network's sense of direction is from paying for itself. Numbers from docs/results/pretrained.txt."""
+    text = open("docs/results/pretrained.txt").read()
+    up, need = map(float, re.search(r"right ([\d.]+)%\. Needed .*?: ([\d.]+)%", text).groups())
+    found = [tuple(map(float, m)) for m in re.findall(r"right ([\d.]+)% \(([\d.]+)% to ([\d.]+)%\)", text)[:2]]
+    rows = [("Always guess up", up, None, None), ("Network, all candles", *found[0]), ("Network, surest 10%", *found[1])]
+    fig, ax = plt.subplots(figsize=(11, 3.4))
+    ax.axvspan(need, 61, color=UP, alpha=.12, lw=0); ax.axvline(need, color=UP, lw=2); ax.axvline(50, color=INK, lw=1, ls="--")
+    ax.text(need + .15, 2.62, f"covers costs: {need}%+", va="center"); ax.text(50.1, 2.62, "coin flip", va="center", color=MUTED)
+    for y, (name, mid, lo, hi) in enumerate(reversed(rows)):
+        if lo:
+            ax.plot([lo, hi], [y, y], color=ZONE, lw=3.5)
+        ax.plot(mid, y, "o", color=ZONE if lo else MUTED, ms=11)
+        ax.text(hi + .25 if hi else mid - .25, y, f"{mid}%", va="center", ha="left" if hi else "right", weight="bold")
+    ax.set_yticks(range(3), [r[0] for r in reversed(rows)]); ax.set_ylim(-.5, 2.9); ax.set_xlim(48, 61); ax.grid(axis="x")
+    ax.set_xlabel("Direction right, % (lines: 95% range)"); ax.set_title("The network's sense of direction is far from paying for itself")
+    save(fig, "network_direction")
+
+
+def network_touches():
+    t = pd.read_csv("docs/results/pretrained.csv")
+    fig, axes = plt.subplots(1, 2, figsize=(13.5, 3.6))
+    for ax, (question, g), title in zip(axes, t.groupby("question", sort=False), ("Which line is hit first?", "Does the level hold for 60 minutes?")):
+        g = g[::-1].reset_index(drop=True)
+        ax.axvline(g.guess[0] * 100, color=INK, lw=1, ls="--"); ax.text(g.guess[0] * 100, 2.62, " guessing", color=MUTED, va="center")
+        ax.hlines(g.index, g.acc_lo * 100, g.acc_hi * 100, color=ZONE, lw=3.5); ax.plot(g.accuracy * 100, g.index, "o", color=ZONE, ms=10)
+        for y, r in g.iterrows():
+            ax.text(r.acc_hi * 100 + .2, y, f"{r.accuracy:.1%}", va="center", weight="bold")
+        ax.set_yticks(g.index, [m[0].upper() + m[1:] for m in g.model]); ax.set_ylim(-.5, 2.9); ax.grid(axis="x"); ax.set_title(title); ax.set_xlabel("Accuracy, %")
+        ax.set_xlim(g.guess[0] * 100 - 2.5, g.guess[0] * 100 + 6.5)
+    save(fig, "network_touches")
+
+
+def everything(rows):
+    """Every version tested, as one dot each: dollars per trade after costs."""
+    nets = lambda f, keep=None: (lambda t: t[keep(t)] if keep else t)(pd.read_csv(f"docs/results/{f}.csv")).net.tolist()
+    lines = [x for f in ("compare_candles", "compare_indicators") for x in open(f"docs/results/{f}.txt") if x.startswith(("logistic", "lightgbm")) and "features only" not in x]
+    groups = [("Simple rules", [(s.gross - bt.cost(1)).mean() for _, s in rows if "LightGBM" not in _]), ("Kinds of model", nets("models")),
+              ("More candles, history\nand indicators", [float(re.findall(r"([+-][\d.]+) \(", x)[-1]) for x in lines]),
+              ("Other label definitions", nets("labels", lambda t: ~t.rule.str.startswith("current"))), ("Order flow", nets("order_flow", lambda t: t.inputs != "without")),
+              ("Wider stops, more time", nets("more_room")), ("Pre-trained network", nets("pretrained", lambda t: t.model != "LightGBM"))]
+    total, best = sum(len(v) for _, v in groups), max(max(v) for _, v in groups)
+    assert best < 0, "a version made money: rewrite the title"
+    fig, ax = plt.subplots(figsize=(13, 5.8))
+    ax.axvspan(0, 2.4, color=UP, alpha=.12, lw=0); ax.axvline(0, color=INK, lw=1.2); ax.text(.15, 6.62, "makes money", va="center")
+    for y, (name, v) in enumerate(reversed(groups)):
+        v = np.sort(v)
+        ax.scatter(v, y + (np.arange(len(v)) % 5 - 2) * .11 * (len(v) > 4), s=75, color=ZONE, alpha=.75, edgecolor="white", lw=1, zorder=3)
+        ax.text(-9.9, y - .32, f"{len(v)} tested", color=MUTED, fontsize=9.5)
+    ax.set_yticks(range(len(groups)), [g[0] for g in reversed(groups)]); ax.set_xlim(-10, 2.4); ax.set_ylim(-.6, 6.9); ax.grid(axis="x")
+    ax.set_xlabel("Dollars per trade after fees + 1 tick per side. Each dot is one version")
+    ax.set_title(f"Everything we tried: {total} versions, none made money")
+    save(fig, "everything")
+    print(f"  everything: {total} versions, best {best:+.2f}")
 
 
 def running(rows):
@@ -341,7 +404,7 @@ def running(rows):
         ax.axhline(0, color=INK, lw=.8)
         ax.set_title(name.replace(" at the touch", "\nat the touch").replace("Wait for a ", "Wait for a\n").replace(", then ride", ",\nthen ride"), fontsize=10)
         ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=(1, 7))); ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
-        ax.grid(axis="y", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+        ax.grid(axis="y")
     axes[0].set_ylabel("Running total, $ thousands")
     fig.suptitle("Grey: before costs. Blue: after fees and 1 tick of slippage per side. Scales differ.", fontsize=10, color=INK, x=.01, ha="left")
     save(fig, "results_running")
@@ -389,6 +452,9 @@ def main():
     label_check()
     order_flow()
     more_room()
+    forecasts()
+    direction()
+    network_touches()
 
     folds = list(md.walk_forward(dev))
     splits(dev, folds, sealed_from, end)
@@ -416,6 +482,7 @@ def main():
             ("Bounce, then ride to the next zone", dollars(space))]
     profit(rows)
     running(rows)
+    everything(rows)
     importance(dev.loc[folds[-1][0].index])
 
 

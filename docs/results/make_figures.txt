@@ -14,4 +14,5 @@
   LightGBM picks at the touch: -3.52 (-5.63 to -1.47), before costs +0.78, n=2,267
   Trade every break at the touch: -3.85 (-4.78 to -2.91), before costs +0.45, n=8,923
   Trade every bounce at the touch: -4.31 (-5.02 to -3.62), before costs -0.01, n=10,115
+  everything: 75 versions, best -1.35
   strength ranks 16 of 36

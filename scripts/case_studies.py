@@ -2,15 +2,13 @@
 Needs data/guesses.csv from scripts.compare_candles. Cases are drawn at random by rule, not hand-picked."""
 import sys
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import pandas as pd
 
 from scalpml import config as c
 from scalpml.bars import load_1m, remove_roll_jumps, resample
 from scalpml.model import LABELS, load_touches
-from scripts.plot_touches import INK, MUTED, ZONE, draw_candles, position
+from scripts.plot_touches import draw_candles, position
+from scripts.style import INK, MUTED, ZONE, plt
 
 MODEL = "lightgbm|+ history + 24 candles"
 

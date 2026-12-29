@@ -24,6 +24,8 @@ OPTIONAL = ("hist_", "x_trend_", "x_volume_", "x_price_")  # feature groups left
 def make_features(df, keep=()):
     skip = ("y_",) + tuple(g for g in OPTIONAL if g not in keep)
     x = df.drop(columns=[col for col in df if col in NOT_FEATURES or col.startswith(skip)])
+    text = x.columns[[not pd.api.types.is_numeric_dtype(t) for t in x.dtypes]]
+    assert not len(text), f"not a feature: {list(text)}. Name answers y_..."
     x["is_support"] = (df.side == "support").astype(int)
     for code, name in [(1, "up"), (-1, "down"), (2, "range"), (3, "dead")]:  # market type is a name, not a size
         x[f"mkt_{name}"] = (df.mkt == code).astype(int)

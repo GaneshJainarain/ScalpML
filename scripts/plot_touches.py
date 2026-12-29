@@ -2,16 +2,12 @@
 import sys
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import pandas as pd
 
 from scalpml import config as c
 from scalpml.bars import NY, load_1m, remove_roll_jumps, resample
 from scalpml.model import load_touches, split_holdout
-
-INK, MUTED, ZONE = "#1f1f1e", "#75746f", "#2a78d6"
+from scripts.style import DOWN, INK, MUTED, UP, ZONE, plt
 
 
 def position(bars, time):
@@ -22,13 +18,15 @@ def position(bars, time):
 
 def draw_candles(ax, bars, tick_every=12):
     for i, b in enumerate(bars.itertuples()):
-        ax.plot([i + .5] * 2, [b.low, b.high], color=INK, lw=.8, zorder=2)
-        ax.bar(i + .5, max(abs(b.close - b.open), .05), .7, min(b.open, b.close), zorder=3,
-               facecolor="white" if b.close >= b.open else INK, edgecolor=INK, lw=.8)
+        color = UP if b.close >= b.open else DOWN  # green hollow = up, red filled = down
+        ax.plot([i + .5] * 2, [b.low, b.high], color=color, lw=1.1, zorder=2)
+        ax.bar(i + .5, max(abs(b.close - b.open), .05), .68, min(b.open, b.close), zorder=3,
+               facecolor="white" if color == UP else color, edgecolor=color, lw=1.1)
     ticks = range(0, len(bars), tick_every)
     ax.set_xticks(list(ticks), [bars.index[i].tz_convert(NY).strftime("%H:%M") for i in ticks])
-    ax.tick_params(labelsize=8, colors=MUTED)
-    ax.spines[["top", "right"]].set_visible(False)
+    ax.tick_params(labelsize=9.5, colors=MUTED)
+    ax.grid(axis="y")
+    ax.set_xlim(0, len(bars))
 
 
 def draw(ax, bars, t, number):
@@ -37,16 +35,15 @@ def draw(ax, bars, t, number):
     x = lambda time: position(bars, time)
     draw_candles(ax, bars)
     touch, done = x(t.time_utc), x(t.y_time_utc)
-    ax.axhspan(t.zone_bot, t.zone_top, color=ZONE, alpha=.25, lw=0)
+    ax.axhspan(t.zone_bot, t.zone_top, color=ZONE, alpha=.18, lw=0)
     ax.axvspan(touch, x(t.time_utc + pd.Timedelta(minutes=c.MAX_MINUTES)), color=MUTED, alpha=.10, lw=0)
-    ax.axvline(touch, color=ZONE, lw=1.5)
+    ax.axvline(touch, color=ZONE, lw=2)
     ax.axvline(done, color=INK, lw=1.2, ls=":")
     for price, name in [(near + side * c.MOVE_ATR * t.atr, "bounce"), (far - side * c.MOVE_ATR * t.atr, "break")]:
         ax.axhline(price, color=MUTED, lw=1, ls="--")
-        ax.text(.2, price, name, fontsize=8, color=MUTED, va="bottom")
-    ax.set_title(f"#{number}  {t.y_label.upper()}  at {t.side} {t.level:.2f}\n"
-                 f"{t.time_ny:%a %Y-%m-%d %H:%M} NY, strength {t.strength:.0f}, decided {t.y_time_ny:%H:%M}",
-                 fontsize=10, loc="left", color=INK)
+        ax.text(len(bars) + .4, price, name, fontsize=10, color=INK, va="center")
+    ax.set_title(f"{number}. {t.y_label.capitalize()} at {t.side} {t.level:.2f}", pad=26)
+    ax.text(0, 1.025, f"{t.time_ny:%a %Y-%m-%d %H:%M} NY, strength {t.strength:.0f}, decided {t.y_time_ny:%H:%M}", transform=ax.transAxes, fontsize=10.5, color=MUTED)
 
 
 def main(seed=1):

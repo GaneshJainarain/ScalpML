@@ -1,15 +1,13 @@
 """What if a prediction gets more room to be wrong first?  Run: python -m scripts.test_more_room
 Takes LightGBM's unseen bounce/break calls (data/guesses.csv), enters at the next minute's open and follows up to 4 hours.
 The control is the exact opposite of every call: if the calls carry real direction, they must beat it."""
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from scalpml import backtest as bt, config as c, model as md
 from scalpml.bars import load_1m, resample, session_date
-from scripts.plot_touches import INK, MUTED, ZONE, draw_candles, position
+from scripts.plot_touches import draw_candles, position
+from scripts.style import INK, MUTED, ZONE, plt, save
 
 HOURS, WRONG, RIGHT = 4, 1.0, 1.5    # "wrong first" = 1 ATR against before 1 ATR in favour; "right later" = 1.5 ATR in favour
 STOPS, TARGETS = [1, 2, 3, 5, None], [1.5, 3]  # in ATR from the entry. None = no stop, only the 4-hour limit
@@ -72,14 +70,14 @@ def draw(raw, t, picks):
         bars = resample(raw[r.time_utc.floor("5min") - pd.Timedelta(minutes=60):r.time_utc + pd.Timedelta(minutes=int(r.hold))], "5min")
         draw_candles(ax, bars, 12)
         entry = raw.open.iloc[r.i + 1]
-        ax.axhspan(r.zone_bot, r.zone_top, color=ZONE, alpha=.25, lw=0)
+        ax.axhspan(r.zone_bot, r.zone_top, color=ZONE, alpha=.18, lw=0)
         ax.axvline(position(bars, r.time_utc), color=ZONE, lw=1.6)
-        for level, text in [(entry - r.call * WRONG * r.atr, "wrong: 1 ATR against"), (entry + r.call * RIGHT * r.atr, "right: 1.5 ATR in favour")]:
+        for level, text in [(entry - r.call * WRONG * r.atr, "wrong"), (entry + r.call * RIGHT * r.atr, "right")]:
             ax.axhline(level, color=MUTED, lw=1, ls="--")
-            ax.text(len(bars), level, text + " ", fontsize=8.5, color=INK, ha="right", va="bottom", bbox={"facecolor": "white", "edgecolor": "none", "pad": 1, "alpha": .8})
-        ax.set_title(f"{name.capitalize()}\n{r.time_utc.tz_convert('America/New_York'):%a %Y-%m-%d %H:%M} NY, {r.side} {r.level:.2f}, model expected {'UP' if r.call == 1 else 'DOWN'}", fontsize=10, loc="left", color=INK)
-    fig.tight_layout()
-    fig.savefig("docs/figures/more_room_examples.png", dpi=80)
+            ax.text(len(bars) + .6, level, text, fontsize=10, color=INK, va="center")
+        ax.set_title(name.capitalize(), pad=26)
+        ax.text(0, 1.025, f"{r.time_utc.tz_convert('America/New_York'):%a %Y-%m-%d %H:%M} NY, {r.side} {r.level:.2f}, model expected {'UP' if r.call == 1 else 'DOWN'}", transform=ax.transAxes, fontsize=10.5, color=MUTED)
+    save(fig, "more_room_examples")
 
 
 def main():
