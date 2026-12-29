@@ -65,8 +65,8 @@ Roll jumps are not real moves. Each is subtracted from *later* prices only, so p
 ### 2.2 How the dataset was built
 
 ```mermaid
-flowchart LR
-    A["1-minute bars<br/>1,060,767"] --> B["Remove<br/>roll jumps"]
+flowchart TB
+    A["1-minute bars<br/>1,060,767"] --> B["Remove roll jumps"]
     B --> C["5-minute bars<br/>212,208"]
     C --> D["S/R levels<br/>8,705 created"]
     D --> E["Touches<br/>24,619 on 6,698 levels"]
