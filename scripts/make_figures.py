@@ -294,6 +294,24 @@ def label_check():
     save(fig, "labels_check")
 
 
+def order_flow():
+    t = pd.read_csv("docs/results/order_flow.csv")
+    t = t[t.inputs == "with"][::-1].reset_index(drop=True)
+    fifths = pd.read_csv("docs/results/order_flow_fifths.csv", index_col=[0, 1]).loc["did it hold, 60 min"]
+    fig, axes = plt.subplots(1, 5, figsize=(16, 4), width_ratios=[2.1, 1, 1, 1, 1])
+    a = axes[0]
+    a.hlines(t.index, t.better_lo, t.better_hi, color=ZONE, lw=2.5); a.plot(t.better, t.index, "o", color=ZONE, ms=8)
+    a.axvline(0, color=INK, lw=1); a.set_yticks(t.index, t.question.str.capitalize() + ", " + t.model)
+    a.grid(axis="x", color="#e7e7e7", lw=.7); a.set_axisbelow(True); a.set_title("Improvement from order flow\n(left of zero = worse)", fontsize=11); a.locator_params(axis="x", nbins=5)
+    for ax, (key, name) in zip(axes[1:], {"of_push_1m": "Push into the level", "of_absorption": "Absorption", "of_large_push": "Large trades' push", "of_speed": "Speed-up"}.items()):
+        v = fifths.loc[key]
+        ax.plot(range(5), v, "-o", color=ZONE, lw=2, ms=6); ax.axhline(fifths.to_numpy().mean(), color=MUTED, lw=1, ls="--")
+        ax.set_ylim(30, 70); ax.set_xticks([0, 4], ["weakest", "strongest"]); ax.set_xlim(-.6, 4.6); ax.set_title(name, fontsize=11)
+        ax.grid(axis="y", color="#e7e7e7", lw=.7); ax.set_axisbelow(True)
+    axes[1].set_ylabel("Level held 60 min, %")
+    save(fig, "order_flow")
+
+
 def running(rows):
     """Running total for each strategy, with and without costs."""
     fig, axes = plt.subplots(1, 5, figsize=(15, 3.6))
@@ -350,6 +368,7 @@ def main():
     models()
     did_not_hold(dev, remove_roll_jumps(raw))
     label_check()
+    order_flow()
 
     folds = list(md.walk_forward(dev))
     splits(dev, folds, sealed_from, end)

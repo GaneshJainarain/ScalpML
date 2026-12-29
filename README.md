@@ -13,6 +13,7 @@
 - **Seven kinds of model all predict slightly better than guessing:** 41% to 43% right, against 39.0%.
 - **None makes money:** all 12 main models and rules lost on average after costs.
 - **We questioned our own labels:** 46% of "bounces" later closed through the level anyway, and seven other definitions didn't reveal an edge either.
+- **We bought order flow too:** 16.6 million individual trades before the touches added nothing.
 - **"Stronger" levels didn't bounce more,** and 18 extra indicators added nothing reliable.
 - **Leakage is tested, not assumed:** scrambling the future leaves every past feature unchanged.
 
@@ -24,7 +25,7 @@
 
 ## Abstract
 
-We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** A test of order flow is under way, and the newest 20% of the data has not been used to score any model or strategy.
+We ask whether a model can tell, at the moment price touches a support or resistance (S/R) level, if it will bounce, break or fake out, and whether that is worth trading. From three years of 1-minute Micro E-mini S&P 500 (MES) bars we rebuilt a TradingView indicator's S/R levels in Python and recorded 24,619 touches of 6,698 levels, each described only by what was known at that minute. Tested on 13,130 later touches, seven kinds of model, from logistic regression to a neural network that reads candles in order, were right 41.1% to 42.6% of the time, and their average 43.0%, against 39.0% for always guessing "bounce". The main models' probabilities were accurate, but every model and trading rule lost money on average after costs, by $1.35 to $5.54 per trade. Adding level history, up to four hours of candles and 18 more indicators did not improve the predictions. Seven alternative definitions of the outcome did not reveal an edge either. **We find no tradable edge so far.** Order flow, meaning who was buying and selling aggressively before 8,449 of the touches, did not help either. The newest 20% of the data has not been used to score any model or strategy.
 
 **At a glance**
 
@@ -33,7 +34,7 @@ We ask whether a model can tell, at the moment price touches a support or resist
 | Market | MES, 5-minute chart, levels from 10-bar swings |
 | Data | 1,060,767 one-minute bars, Dec 26, 2023 to Dec 24, 2026 |
 | Samples | 24,619 touches: 19,694 for research, 4,924 sealed, 1 dropped between them |
-| Inputs | 32 main features, plus 8 history and 18 extra indicator features, and up to 48 candles |
+| Inputs | 32 main features, plus 8 history, 18 extra indicator and 9 order-flow features, and up to 48 candles |
 | Best accuracy | 43.0% (average of seven models), against 39.0% for guessing |
 | Best main result | -$1.35 per trade after costs (random forest, 95% range -$4.43 to +$1.90) |
 
@@ -163,7 +164,7 @@ One MES contract, $0.90 in fees per side, and 1 or 2 ticks ($1.25 each) of slipp
 
 ### 3.6 Safeguards
 
-67 automated tests pass. The main ones:
+71 automated tests pass. The main ones:
 
 - Replacing all data after a touch with nonsense leaves every earlier feature unchanged.
 - The same check *does* change the labels, so it would catch a real leak.
@@ -316,7 +317,41 @@ While reviewing individual charts, the author noticed a problem: *price often mo
 - **The last two rows matter most.** They have no target to be too rigid about. They simply ask whether the level held, and there the model is no better than guessing.
 - **This explains the 42%.** The models can partly tell which line price reaches *first*, mainly because they can see which one is closer. They cannot tell whether the level will *hold*.
 
-We kept the original labels, because no alternative was clearly better, and will score the order-flow test on both questions: which line is reached first, and whether the level holds.
+We kept the original labels, because no alternative was clearly better. The order-flow test in section 4.7 asks both questions: which line is reached first, and whether the level holds.
+
+### 4.7 Order flow
+
+Price bars show where price went, not who pushed it there. We therefore bought every individual trade from the five minutes before 8,449 touches (May 2025 to May 2026): 16.6 million trades and 52.5 million contracts, which match the volume in our price bars exactly. Each trade shows whether an impatient buyer or an impatient seller caused it.
+
+Nine measures were fixed in advance, in four groups:
+
+| Group | Question |
+|---|---|
+| Aggression (3) | Are buyers or sellers pushing price into the level: over five minutes, the last minute, and inside the zone? |
+| Absorption (2) | Is there a hard push that price does not follow? How much trades inside the zone? |
+| Large trades (2) | Which side are trades of 10+ contracts on, and how large is their share? |
+| Speed (2) | Does trading speed up in the last minute, or the last ten seconds? |
+
+The same models were tested with and without them, on the same touches, for the original labels and for the simpler question from section 4.6: *did the level hold?*
+
+| Question | Model | Guess | Without order flow | With order flow | Improvement (95% range) | $ per trade with order flow |
+|---|---|---|---|---|---|---|
+| Which line first | Logistic | 38.6% | 42.8% | 41.8% | -0.0024 (-0.0050 to +0.0000) | -3.26 |
+| Which line first | LightGBM | 38.6% | 41.5% | 40.5% | -0.0023 (-0.0061 to +0.0015) | -5.70 |
+| Held after 60 minutes | Logistic | 50.3% | 51.2% | 50.7% | -0.0017 (-0.0033 to -0.0001) | -5.78 |
+| Held after 60 minutes | LightGBM | 50.3% | 49.8% | 50.4% | +0.0005 (-0.0026 to +0.0033) | -4.58 |
+| Held after 2 hours | Logistic | 50.2% | 53.2% | 52.7% | -0.0011 (-0.0026 to +0.0002) | -5.62 |
+| Held after 2 hours | LightGBM | 50.2% | 50.6% | 50.2% | -0.0025 (-0.0055 to +0.0009) | -4.86 |
+
+![Order flow results](docs/figures/order_flow.png)
+***Figure 16.** Left: change from adding order flow, with 95% ranges. Right: how often the level held for 60 minutes, from the weakest to the strongest fifth of four measures. Dashed: the average.*
+
+- **Order flow did not help.** No improvement is reliably above zero, and every version lost money after costs.
+- **Absorption, the classic sign of a level holding, showed nothing.** Levels held 49.0% of the time in the weakest fifth and 48.2% in the strongest.
+- **A few measures show small patterns on their own.** For example, levels held 54.7% of the time with the least trading inside the zone, and 46.0% with the most. This probably reflects how deep price already was in the zone, and it did not improve the models.
+- **One year is a smaller sample.** With 5,633 test touches, a weak effect could be missed. An effect strong enough to cover costs would probably have shown up.
+
+This tests order flow only up to the touch. It says nothing about the order book, or about trading after the touch.
 
 ## 5. Discussion
 
@@ -324,7 +359,7 @@ We kept the original labels, because no alternative was clearly better, and will
 
 **Were we asking the wrong question?** Partly. Section 4.6 shows that a "bounce" often does not last. But asking directly whether the level holds gave the models nothing to work with, so the labels are not what hides an edge.
 
-**Why did more indicators not help?** EMAs, RSI, MACD, VWAP and volume profile are all calculated from the same price and volume. They describe that information again and add little that is new.
+**Why did more indicators not help?** EMAs, RSI, MACD, VWAP and volume profile are all calculated from the same price and volume. They describe that information again and add little that is new. Order flow *is* new information, but by the time price touches the level it did not tell us what comes next.
 
 **What about real trading results?** A good short run is weak evidence. Drawing two weeks of trades (2 a day) from the losing rejection-candle rule still gave a profit 22% of the time (one-off simulation). Proving a real edge of $5 per trade would take around 330 trades.
 
@@ -333,19 +368,18 @@ We kept the original labels, because no alternative was clearly better, and will
 - **One market, three years.** Results may differ elsewhere or in other conditions.
 - **Fixed rules, not a trader's judgment.** Choosing trades, managing exits and reading news are not tested. The indicator's daily-bias filter, news pauses, pullback entries and trade grades are not included.
 - **Levels were not compared with the live TradingView chart,** so small differences are possible.
-- **Many versions were tried on the same period,** more than 40. Any future winner needs the sealed data to confirm it.
+- **Many versions were tried on the same period,** around 60. Any future winner needs the sealed data to confirm it.
 - **The sealed data is not perfectly untouched.** Overall outcome counts and a few label-check plots included it. No model or strategy has been trained, chosen or scored on it.
 - **Touches overlap.** About a third begin before the previous one is settled, so there is less independent evidence than the count suggests.
 
-## 7. Work in progress
+## 7. Next steps
 
-1. **Order flow.** Individual trades from the 5 minutes before 8,449 touches (May 2025 to May 2026) are being downloaded. We will test aggression, absorption, large trades and trading speed: information that price bars do not contain.
-2. **Real trades.** Comparing the trader's own NinjaTrader fills with these rules, to see what judgment adds.
-3. **Final test.** The sealed 20% will be used once, and only for an idea that already makes money here.
+1. **Real trades.** Comparing the trader's own NinjaTrader fills with these rules, to see what judgment adds.
+2. **Final test.** The sealed 20% will be used once, and only for an idea that already makes money here.
 
 ## 8. Conclusion
 
-At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome. On this evidence, these rules should not be traded with real money.
+At the moment of a touch, the outcome is slightly predictable, but not in a way that pays. Trading S/R touches by fixed rules came out near zero before costs and clearly negative after them. Level strength, history, more candles, more indicators and other kinds of model did not change that, and neither did other definitions of the outcome or order flow. On this evidence, these rules should not be traded with real money.
 
 ---
 
@@ -383,6 +417,7 @@ Run from this folder. Raw output of every experiment is in `docs/results/`.
     python -m scripts.test_rejection      # section 4.5
     python -m scripts.test_open_space     # section 4.5
     python -m scripts.compare_labels      # section 4.6
+    python -m scripts.test_order_flow     # section 4.7, after download_trades
     python -m scripts.make_figures        # all figures
 
     python -m scripts.build_viewer        # data/viewer.html: browse touches, or practise against the model
@@ -403,6 +438,7 @@ After changing `scalpml/config.py`, run `build_touches` again first.
 | `scalpml/levels.py` | S/R zones and their strength |
 | `scalpml/touches.py` | Walk through time and record each touch |
 | `scalpml/features.py`, `candles.py` | What was known at the touch |
+| `scalpml/orderflow.py` | Who was aggressive before the touch |
 | `scalpml/labels.py` | What happened next (looks ahead on purpose) |
 | `scalpml/model.py` | Time splits, models and probability checks |
 | `scalpml/zoo.py` | The five extra models |
