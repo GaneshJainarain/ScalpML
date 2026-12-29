@@ -255,6 +255,20 @@ def dataset_counts(m1):
             tracker.reset(k)
         tracker.update(k)
     print(f"  dataset: {len(m1):,} one-minute bars -> {len(bars):,} five-minute bars -> {tracker.made:,} levels created")
+    touches = md.load_touches()
+    boxes = [(0, 1, "1-minute bars", f"{len(m1):,}"), (1, 1, "Roll jumps", "removed"), (2, 1, "5-minute bars", f"{len(bars):,}"),
+             (3, 1, "S/R levels", f"{tracker.made:,} created"), (4, 1, "Touches", f"{len(touches):,} on\n{touches.level_id.nunique():,} levels"),
+             (5, 1.62, "Features", "what was known"), (5, .38, "Label", "what happened next"), (6, 1, "Dataset", "one row per touch")]
+    fig, ax = plt.subplots(figsize=(14, 3))
+    for x, y, title, text in boxes:
+        ax.add_patch(matplotlib.patches.FancyBboxPatch((x - .38, y - .24), .76, .48, boxstyle="round,pad=0.02,rounding_size=.06",
+                                                       fc="#dcebfb" if x in (4, 6) else "white", ec=ZONE, lw=1.6))
+        ax.text(x, y + .15, title, ha="center", va="center", weight="bold", fontsize=11)
+        ax.text(x, y - .07, text, ha="center", va="center", fontsize=9.5, color=INK, linespacing=1.3)
+    for (x0, y0), (x1, y1) in [((n, 1), (n + 1, 1)) for n in range(4)] + [((4, 1), (5, 1.62)), ((4, 1), (5, .38)), ((5, 1.62), (6, 1)), ((5, .38), (6, 1))]:
+        ax.annotate("", (x1 - .41, y1), (x0 + .41, y0), arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 1.3})
+    ax.set_xlim(-.5, 6.5); ax.set_ylim(.05, 1.95); ax.axis("off")
+    save(fig, "dataset_pipeline")
 
 
 def main():
